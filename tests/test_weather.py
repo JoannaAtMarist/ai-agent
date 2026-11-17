@@ -476,6 +476,42 @@ class AgentTraceTests(unittest.TestCase):
         self.assertIn("[REDACTED]", text)
         self.assertIn("27.1", text)
 
+    def test_llm_http_error_reports_provider_code_without_the_key(self):
+        import io
+        import urllib.error
+        from llm_client import OpenAICompatibleModel
+
+        body = json.dumps({
+            "error": {
+                "message": "You have no credits remaining.",
+                "type": "insufficient_quota",
+                "code": "credit_balance_exhausted",
+            }
+        }).encode()
+        http_error = urllib.error.HTTPError(
+            "https://api.openai.com/v1/chat/completions",
+            429,
+            "Too Many Requests",
+            hdrs=None,
+            fp=io.BytesIO(body),
+        )
+        previous = os.environ.get("OPENAI_API_KEY")
+        os.environ["OPENAI_API_KEY"] = "sk-testsecretvalue123456"
+        try:
+            with mock.patch("llm_client.urllib.request.urlopen", side_effect=http_error):
+                with self.assertRaises(RuntimeError) as caught:
+                    OpenAICompatibleModel().complete([{"role": "user", "content": "hi"}], [])
+        finally:
+            if previous is None:
+                os.environ.pop("OPENAI_API_KEY", None)
+            else:
+                os.environ["OPENAI_API_KEY"] = previous
+        text = str(caught.exception)
+        self.assertIn("HTTP 429", text)
+        self.assertIn("credit_balance_exhausted", text)
+        self.assertIn("no credits", text)
+        self.assertNotIn("sk-testsecretvalue123456", text)
+
 
 if __name__ == "__main__":
     unittest.main()

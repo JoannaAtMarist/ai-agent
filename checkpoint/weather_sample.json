@@ -1,0 +1,115 @@
+{
+  "collection": "Direct call to tools.weather.get_weather_forecast. The model did not select this call. Daily values are the service payload, unmodified.",
+  "location": "Poughkeepsie, NY",
+  "days": 14,
+  "result": {
+    "location_query": "Poughkeepsie, NY",
+    "resolved_location": {
+      "name": "Poughkeepsie",
+      "admin1": "New York",
+      "country": "United States",
+      "country_code": "US",
+      "latitude": 41.70037,
+      "longitude": -73.92097,
+      "timezone": "America/New_York"
+    },
+    "requested_days": 14,
+    "temperature_unit": "fahrenheit",
+    "precipitation_unit": "inch",
+    "daily": [
+      {
+        "date": "2026-11-16",
+        "temperature_min_f": 27.1,
+        "temperature_max_f": 53.0,
+        "precipitation": 0.0
+      },
+      {
+        "date": "2026-11-17",
+        "temperature_min_f": 29.4,
+        "temperature_max_f": 56.5,
+        "precipitation": 0.0
+      },
+      {
+        "date": "2026-11-18",
+        "temperature_min_f": 31.2,
+        "temperature_max_f": 61.1,
+        "precipitation": 0.0
+      },
+      {
+        "date": "2026-11-19",
+        "temperature_min_f": 37.0,
+        "temperature_max_f": 59.0,
+        "precipitation": 0.0
+      },
+      {
+        "date": "2026-11-20",
+        "temperature_min_f": 38.7,
+        "temperature_max_f": 64.9,
+        "precipitation": 0.0
+      },
+      {
+        "date": "2026-11-21",
+        "temperature_min_f": 40.2,
+        "temperature_max_f": 60.7,
+        "precipitation": 0.0
+      },
+      {
+        "date": "2026-11-22",
+        "temperature_min_f": 46.6,
+        "temperature_max_f": 58.3,
+        "precipitation": 0.0
+      },
+      {
+        "date": "2026-11-23",
+        "temperature_min_f": 43.4,
+        "temperature_max_f": 59.9,
+        "precipitation": 0.0
+      },
+      {
+        "date": "2026-11-24",
+        "temperature_min_f": 32.3,
+        "temperature_max_f": 51.2,
+        "precipitation": 0.0
+      },
+      {
+        "date": "2026-11-25",
+        "temperature_min_f": 24.4,
+        "temperature_max_f": 41.0,
+        "precipitation": 0.0
+      },
+      {
+        "date": "2026-11-26",
+        "temperature_min_f": 27.8,
+        "temperature_max_f": 48.8,
+        "precipitation": 0.0
+      },
+      {
+        "date": "2026-11-27",
+        "temperature_min_f": 43.5,
+        "temperature_max_f": 62.0,
+        "precipitation": 0.307
+      },
+      {
+        "date": "2026-11-28",
+        "temperature_min_f": 62.0,
+        "temperature_max_f": 66.0,
+        "precipitation": 3.516
+      },
+      {
+        "date": "2026-11-29",
+        "temperature_min_f": 44.7,
+        "temperature_max_f": 63.7,
+        "precipitation": 0.028
+      }
+    ],
+    "missing_fields": [],
+    "partial": false,
+    "data_kind": "forecast",
+    "note": "These are forecast values from Open-Meteo, not measurements taken in the garden.",
+    "source_urls": {
+      "geocoding": "https://geocoding-api.open-meteo.com/v1/search?name=Poughkeepsie%2C+NY&count=5&language=en&format=json",
+      "forecast": "https://api.open-meteo.com/v1/forecast?latitude=41.700370&longitude=-73.920970&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_sum&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=auto&forecast_days=14"
+    },
+    "retrieved_at": "2026-11-17T04:01:59.915355+00:00"
+  }
+}

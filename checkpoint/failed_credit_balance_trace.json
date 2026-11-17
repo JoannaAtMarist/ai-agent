@@ -1,0 +1,23 @@
+{
+  "trace_id": "f7473070-93d4-42af-973c-ec0f4e384f42",
+  "started_at": "2026-11-17T04:01:58.521215+00:00",
+  "request": "I have a raised garden bed in Poughkeepsie, NY, with lettuce growing in it. Check the weather for the next three days and tell me whether I should be concerned about frost.",
+  "status": "error",
+  "stopped_reason": "error",
+  "answer": "The model request failed.",
+  "events": [
+    {
+      "event": "user_request",
+      "timestamp": "2026-11-17T04:01:58.521215+00:00",
+      "request": "I have a raised garden bed in Poughkeepsie, NY, with lettuce growing in it. Check the weather for the next three days and tell me whether I should be concerned about frost."
+    },
+    {
+      "event": "model_error",
+      "timestamp": "2026-11-17T04:01:59.379116+00:00",
+      "message": "LLM API call failed: HTTP 429 credit_balance_exhausted: You have no credits remaining. Add credits to continue using the API at https://platform.openai.com/settings/organization/billing/."
+    }
+  ],
+  "trace": [],
+  "finished_at": "2026-11-17T04:01:59.379128+00:00",
+  "trace_path": "traces/f7473070-93d4-42af-973c-ec0f4e384f42.json"
+}

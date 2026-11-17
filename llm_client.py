@@ -1,6 +1,7 @@
 """Demo model for offline tests, plus optional real OpenAI-compatible chat API."""
 import json
 import os
+import urllib.error
 import urllib.request
 from typing import Any
 
@@ -59,9 +60,41 @@ class OpenAICompatibleModel:
         try:
             with urllib.request.urlopen(request, timeout=45) as resp:
                 result=json.loads(resp.read())
+        except urllib.error.HTTPError as exc:
+            raise RuntimeError(f"LLM API call failed: {_http_error_detail(exc)}") from exc
         except Exception as exc:
             raise RuntimeError(f"LLM API call failed: {exc}") from exc
         return result["choices"][0]["message"]
 
 def get_model():
     return OpenAICompatibleModel() if os.getenv("AGENT_MODE","demo").lower()=="openai" else DemoModel()
+
+
+def _http_error_detail(exc: urllib.error.HTTPError) -> str:
+    """Short provider status and message. Request headers are not included."""
+    raw = ""
+    try:
+        raw = exc.read().decode("utf-8", errors="replace")
+    except Exception:
+        raw = ""
+    code = ""
+    message = ""
+    try:
+        payload = json.loads(raw) if raw else {}
+        error = payload.get("error") if isinstance(payload, dict) else None
+        if isinstance(error, dict):
+            code = str(error.get("code") or error.get("type") or "")
+            message = str(error.get("message") or "")
+        elif isinstance(error, str):
+            message = error
+    except json.JSONDecodeError:
+        message = raw
+    message = " ".join(message.split())
+    if len(message) > 300:
+        message = message[:300] + "..."
+    detail = f"HTTP {exc.code}"
+    if code:
+        detail += f" {code}"
+    if message:
+        detail += f": {message}"
+    return detail

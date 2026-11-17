@@ -50,9 +50,11 @@ OPENAI_MODEL=gpt-4.1-mini
 MAX_AGENT_STEPS=5
 ```
 
-`OPENAI_MODEL` must be a model that supports tool calling. `OPENAI_BASE_URL` can point at another OpenAI-compatible endpoint. Open-Meteo does not use an API key. The machine running the app needs outbound HTTPS access to `geocoding-api.open-meteo.com` and `api.open-meteo.com`.
+`OPENAI_MODEL` must be a model that supports tool calling. `OPENAI_BASE_URL` can point at another OpenAI-compatible endpoint. If `OPENAI_BASE_URL` or `OPENAI_MODEL` is unset, the client uses `https://api.openai.com/v1` and `gpt-4.1-mini`. If `MAX_AGENT_STEPS` is unset, the loop uses 5. Open-Meteo does not use an API key. The machine running the app needs outbound HTTPS access to `geocoding-api.open-meteo.com` and `api.open-meteo.com`.
 
-Leave `AGENT_MODE=demo` when you want the offline scripted demo without a key.
+`OPENAI_API_KEY` must be a key for an account that still has API credits. An earlier live call was rejected with HTTP 429, code `credit_balance_exhausted`. That file is `checkpoint/failed_credit_balance_trace.json`. A later call with the configured key completed. Do not paste the key into the README, the chat, or a trace.
+
+Leave `AGENT_MODE=demo` when you want the offline scripted demo without a key. Demo mode is not evidence that a model selected the weather tool.
 
 ## Checkpoint question
 
@@ -71,6 +73,44 @@ The saved trace in `traces\<trace-id>.json` should show this order:
 5. `final_response` with the model's answer and status `completed`
 
 The answer should treat the forecast numbers as confirmed tool data and label any lettuce or frost guidance as general gardening advice.
+
+## Repeat the demonstration
+
+With the virtual environment activated and `.env` set to `AGENT_MODE=openai`:
+
+```powershell
+streamlit run app.py
+```
+
+The question box already contains the Poughkeepsie frost prompt. Click **Run agent**. The page shows the answer, or the provider error, and the execution events.
+
+The same prompt can be run without Streamlit. A failed model call still writes `traces\<trace-id>.json` and then raises:
+
+```powershell
+python -c @"
+from dotenv import load_dotenv
+load_dotenv()
+from agent import run_agent
+prompt = 'I have a raised garden bed in Poughkeepsie, NY, with lettuce growing in it. Check the weather for the next three days and tell me whether I should be concerned about frost.'
+result = run_agent(prompt)
+print('status:', result['status'])
+print('trace:', result['trace_path'])
+print(result['answer'])
+"@
+```
+
+Inspect the newest trace, and the checkpoint copies:
+
+```powershell
+Get-ChildItem .\traces\*.json | Sort-Object LastWriteTime | Select-Object -Last 1 | Get-Content
+Get-Content .\checkpoint\execution_trace.md
+Get-Content .\checkpoint\execution_trace.json
+Get-Content .\checkpoint\weather_sample.json
+```
+
+`checkpoint\execution_trace.json` is the completed live run `c8fee28c-cfc5-4e4c-844c-df2f62c2d920`. It records `get_weather_forecast` for Poughkeepsie, an allowed permission, the Open-Meteo observation, and the model's answer. The failed 429 run is `checkpoint\failed_credit_balance_trace.json`. `checkpoint\weather_sample.json` is an earlier direct 14-day fetch, not the model-selected call.
+
+A completed live run has `llm_tool_selection`, `permission_decision`, `tool_result`, and `final_response`, and the forecast numbers in the answer match that tool result.
 
 ## Tests
 
@@ -91,6 +131,7 @@ python -m unittest discover -s tests -v
 - `tracing.py`: sanitized JSON trace files
 - `permissions/policy.py`: read-only allow list and the block rule for unknown tools
 - `app.py`: Streamlit interface
+- `checkpoint/`: saved live-run trace and the separate Open-Meteo sample described above
 - `memory/store.py`: local garden notes. Retrieval is still the whole profile.
 - `subagents/research_agent.py`: placeholder
 - `skills/daily_briefing/SKILL.md`: template, not loaded at runtime

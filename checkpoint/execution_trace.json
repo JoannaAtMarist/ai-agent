@@ -1,0 +1,150 @@
+{
+  "trace_id": "c8fee28c-cfc5-4e4c-844c-df2f62c2d920",
+  "started_at": "2026-11-17T04:15:03.676612+00:00",
+  "request": "I have a raised garden bed in Poughkeepsie, NY, with lettuce growing in it. Check the weather for the next three days and tell me whether I should be concerned about frost.",
+  "status": "completed",
+  "stopped_reason": "completed",
+  "answer": "The weather forecast for Poughkeepsie, NY, for the next three days shows the following minimum temperatures: 27.1°F on November 16, 29.4°F on November 17, and 31.2°F on November 18. Since lettuce is sensitive to frost and freezing temperatures (below 32°F), you should be concerned about potential frost on November 16 and possibly November 17, as the temperatures are expected to drop below freezing those nights. It would be wise to protect your lettuce on those nights to prevent frost damage.",
+  "events": [
+    {
+      "event": "user_request",
+      "timestamp": "2026-11-17T04:15:03.676612+00:00",
+      "request": "I have a raised garden bed in Poughkeepsie, NY, with lettuce growing in it. Check the weather for the next three days and tell me whether I should be concerned about frost."
+    },
+    {
+      "event": "llm_tool_selection",
+      "timestamp": "2026-11-17T04:15:04.777314+00:00",
+      "step": 1,
+      "tool_call_id": "call_KanRnAJ970x4E2wK0zq4LoIi",
+      "tool": "get_weather_forecast",
+      "arguments": {
+        "location": "Poughkeepsie, NY",
+        "days": 3
+      }
+    },
+    {
+      "event": "permission_decision",
+      "timestamp": "2026-11-17T04:15:04.777324+00:00",
+      "step": 1,
+      "tool": "get_weather_forecast",
+      "status": "allowed",
+      "reason": "Read-only weather lookup"
+    },
+    {
+      "event": "tool_result",
+      "timestamp": "2026-11-17T04:15:05.413693+00:00",
+      "step": 1,
+      "tool": "get_weather_forecast",
+      "result": {
+        "location_query": "Poughkeepsie, NY",
+        "resolved_location": {
+          "name": "Poughkeepsie",
+          "admin1": "New York",
+          "country": "United States",
+          "country_code": "US",
+          "latitude": 41.70037,
+          "longitude": -73.92097,
+          "timezone": "America/New_York"
+        },
+        "requested_days": 3,
+        "temperature_unit": "fahrenheit",
+        "precipitation_unit": "inch",
+        "daily": [
+          {
+            "date": "2026-11-16",
+            "temperature_min_f": 27.1,
+            "temperature_max_f": 53.0,
+            "precipitation": 0.0
+          },
+          {
+            "date": "2026-11-17",
+            "temperature_min_f": 29.4,
+            "temperature_max_f": 56.5,
+            "precipitation": 0.0
+          },
+          {
+            "date": "2026-11-18",
+            "temperature_min_f": 31.2,
+            "temperature_max_f": 61.1,
+            "precipitation": 0.0
+          }
+        ],
+        "missing_fields": [],
+        "partial": false,
+        "data_kind": "forecast",
+        "note": "These are forecast values from Open-Meteo, not measurements taken in the garden.",
+        "source_urls": {
+          "geocoding": "https://geocoding-api.open-meteo.com/v1/search?name=Poughkeepsie%2C+NY&count=5&language=en&format=json",
+          "forecast": "https://api.open-meteo.com/v1/forecast?latitude=41.700370&longitude=-73.920970&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_sum&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=auto&forecast_days=3"
+        },
+        "retrieved_at": "2026-11-17T04:15:05.413668+00:00"
+      }
+    },
+    {
+      "event": "final_response",
+      "timestamp": "2026-11-17T04:15:07.619477+00:00",
+      "status": "completed",
+      "answer": "The weather forecast for Poughkeepsie, NY, for the next three days shows the following minimum temperatures: 27.1°F on November 16, 29.4°F on November 17, and 31.2°F on November 18. Since lettuce is sensitive to frost and freezing temperatures (below 32°F), you should be concerned about potential frost on November 16 and possibly November 17, as the temperatures are expected to drop below freezing those nights. It would be wise to protect your lettuce on those nights to prevent frost damage."
+    }
+  ],
+  "trace": [
+    {
+      "step": 1,
+      "timestamp": "2026-11-17T04:15:04.777314+00:00",
+      "tool": "get_weather_forecast",
+      "tool_call_id": "call_KanRnAJ970x4E2wK0zq4LoIi",
+      "arguments": {
+        "location": "Poughkeepsie, NY",
+        "days": 3
+      },
+      "permission": "allowed",
+      "permission_reason": "Read-only weather lookup",
+      "result": {
+        "location_query": "Poughkeepsie, NY",
+        "resolved_location": {
+          "name": "Poughkeepsie",
+          "admin1": "New York",
+          "country": "United States",
+          "country_code": "US",
+          "latitude": 41.70037,
+          "longitude": -73.92097,
+          "timezone": "America/New_York"
+        },
+        "requested_days": 3,
+        "temperature_unit": "fahrenheit",
+        "precipitation_unit": "inch",
+        "daily": [
+          {
+            "date": "2026-11-16",
+            "temperature_min_f": 27.1,
+            "temperature_max_f": 53.0,
+            "precipitation": 0.0
+          },
+          {
+            "date": "2026-11-17",
+            "temperature_min_f": 29.4,
+            "temperature_max_f": 56.5,
+            "precipitation": 0.0
+          },
+          {
+            "date": "2026-11-18",
+            "temperature_min_f": 31.2,
+            "temperature_max_f": 61.1,
+            "precipitation": 0.0
+          }
+        ],
+        "missing_fields": [],
+        "partial": false,
+        "data_kind": "forecast",
+        "note": "These are forecast values from Open-Meteo, not measurements taken in the garden.",
+        "source_urls": {
+          "geocoding": "https://geocoding-api.open-meteo.com/v1/search?name=Poughkeepsie%2C+NY&count=5&language=en&format=json",
+          "forecast": "https://api.open-meteo.com/v1/forecast?latitude=41.700370&longitude=-73.920970&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_sum&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=auto&forecast_days=3"
+        },
+        "retrieved_at": "2026-11-17T04:15:05.413668+00:00"
+      }
+    }
+  ],
+  "finished_at": "2026-11-17T04:15:07.619517+00:00",
+  "trace_path": "traces/c8fee28c-cfc5-4e4c-844c-df2f62c2d920.json"
+}
