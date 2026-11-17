@@ -35,25 +35,25 @@ USDA, Trefle, and Farmer's Almanac are not connected.
 
 ## 4. What our execution trace demonstrates
 
-`checkpoint/execution_trace.json` is a copy of `traces/c8fee28c-cfc5-4e4c-844c-df2f62c2d920.json`. `DemoModel` was not used.
+`checkpoint/execution_trace.json` is a byte copy of the Streamlit run `traces/19d7c0bd-e624-4c46-8bc4-c1af40f1dd56.json`. `DemoModel` was not used.
 
 | Field | Recorded value |
 | --- | --- |
-| Trace id | `c8fee28c-cfc5-4e4c-844c-df2f62c2d920` |
-| Started | `2026-11-17T04:15:03.676612+00:00` |
-| Finished | `2026-11-17T04:15:07.619517+00:00` |
+| Trace id | `19d7c0bd-e624-4c46-8bc4-c1af40f1dd56` |
+| Started | `2026-11-17T04:16:54.659934+00:00` |
+| Finished | `2026-11-17T04:16:58.405768+00:00` |
 | Status | `completed` |
 | Tool | `get_weather_forecast` |
 | Arguments | `Poughkeepsie, NY`, `days` 3 |
 | Permission | `allowed`, `Read-only weather lookup` |
 | Observation | Open-Meteo lows 27.1°F, 29.4°F, and 31.2°F on November 16, 17, and 18 |
-| Final answer | Those three lows, plus frost-protection advice |
+| Final answer | Those three lows, and a statement that all three nights are below 32°F |
 
-The event order is `user_request`, `llm_tool_selection`, `permission_decision`, `tool_result`, `final_response`. The answer's temperatures are the tool's minimums. The lettuce advice is the model's wording, not a field from Open-Meteo. That answer names November 16 and possibly November 17. The observation also has 31.2°F on November 18.
+The event order is `user_request`, `llm_tool_selection`, `permission_decision`, `tool_result`, `final_response`. The answer's temperatures are the tool's minimums. The frost-cloth advice is the model's wording, not a field from Open-Meteo.
+
+The first completed command-line run is preserved as `checkpoint/cli_success_trace.json` (`c8fee28c-cfc5-4e4c-844c-df2f62c2d920`). It used the same tool and the same three lows. Its answer named November 16 and possibly November 17.
 
 The failed run is preserved as `checkpoint/failed_credit_balance_trace.json` (`f7473070-93d4-42af-973c-ec0f4e384f42`). Its status is `error`, and its only events are `user_request` and `model_error` for HTTP 429 `credit_balance_exhausted`.
-
-Streamlit produced a second completed run, `traces/19d7c0bd-e624-4c46-8bc4-c1af40f1dd56.json`, with the same tool, the same three lows, and an answer that treats all three nights as below 32°F. The checkpoint file remains the first completed run.
 
 ## 5. What is planned but not implemented
 

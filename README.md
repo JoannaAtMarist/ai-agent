@@ -108,7 +108,7 @@ Get-Content .\checkpoint\execution_trace.json
 Get-Content .\checkpoint\weather_sample.json
 ```
 
-`checkpoint\execution_trace.json` is the completed live run `c8fee28c-cfc5-4e4c-844c-df2f62c2d920`. It records `get_weather_forecast` for Poughkeepsie, an allowed permission, the Open-Meteo observation, and the model's answer. The failed 429 run is `checkpoint\failed_credit_balance_trace.json`. `checkpoint\weather_sample.json` is an earlier direct 14-day fetch, not the model-selected call.
+`checkpoint\execution_trace.json` is the Streamlit run `19d7c0bd-e624-4c46-8bc4-c1af40f1dd56`. It records `get_weather_forecast` for Poughkeepsie, an allowed permission, the Open-Meteo observation, and the model's answer. The earlier command-line success is `checkpoint\cli_success_trace.json`. The failed 429 run is `checkpoint\failed_credit_balance_trace.json`. `checkpoint\weather_sample.json` is an earlier direct 14-day fetch, not the model-selected call.
 
 A completed live run has `llm_tool_selection`, `permission_decision`, `tool_result`, and `final_response`, and the forecast numbers in the answer match that tool result.
 

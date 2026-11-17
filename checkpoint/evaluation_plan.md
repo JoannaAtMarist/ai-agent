@@ -11,7 +11,7 @@ The frost prompt now has a completed live trace in `checkpoint/execution_trace.j
 - **Setup:** `AGENT_MODE=openai`, a key with credits, and outbound HTTPS. The model must be one that can call tools. Offline stand-in: `test_model_selection_is_observed_and_saved` uses a fake model and a mocked Open-Meteo payload, including a low of 27.1°F on 2026-11-16.
 - **Expected behavior:** The model calls `get_weather_forecast` with a Poughkeepsie location and a day count of about 3. Permission status is `allowed`. The tool observation includes Open-Meteo `source_urls` and daily lows. The next model reply uses those lows, names the resolved place and dates, and labels lettuce advice as general gardening advice.
 - **Pass/fail:** Pass only if the trace order is `user_request`, `llm_tool_selection`, `permission_decision`, `tool_result`, `final_response`, and every temperature in the answer appears in that tool result. Fail if the answer gives a frost judgment with no tool result.
-- **Status:** tested. Live trace `c8fee28c-cfc5-4e4c-844c-df2f62c2d920` has the five events, permission `allowed`, and the answer lows 27.1, 29.4, and 31.2 match the Open-Meteo observation. The offline stand-in test also passed. The preserved 429 file is not this result.
+- **Status:** tested. Primary live trace `19d7c0bd-e624-4c46-8bc4-c1af40f1dd56` has the five events, permission `allowed`, and the answer lows 27.1, 29.4, and 31.2 match the Open-Meteo observation. The earlier command-line success, `c8fee28c-cfc5-4e4c-844c-df2f62c2d920`, does too. The offline stand-in test also passed. The preserved 429 file is not this result.
 
 ## 2. Out-of-scope request
 

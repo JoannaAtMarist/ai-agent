@@ -92,6 +92,8 @@ flowchart TD
 
 Solid arrows are calls the current Python code makes. Dotted arrows are the planned path. `DemoModel` is real code, and it is not the gardening LLM. It only routes the starter assignment and calendar phrases.
 
+The flowchart rendered to `checkpoint/architecture_diagram.svg` with no syntax error. The labels `IMPLEMENTED`, `PLANNED`, and `PLACEHOLDER` are in that file.
+
 ## Implemented loop
 
 This is the order in `agent.py`. The model reply chooses the next step. The loop does not match keywords.
@@ -136,7 +138,9 @@ sequenceDiagram
   Agent-->>UI: answer, status, events
 ```
 
-`checkpoint/execution_trace.json` is the completed live run: the model selected `get_weather_forecast`, the policy allowed it, and the final text came back after the Open-Meteo observation. The earlier credit-balance failure is preserved in `checkpoint/failed_credit_balance_trace.json`. That file took the error branch and has no tool call.
+The sequence diagram rendered to `checkpoint/architecture_sequence.svg` with no syntax error.
+
+`checkpoint/execution_trace.json` is the completed Streamlit run: the model selected `get_weather_forecast`, the policy allowed it, and the final text came back after the Open-Meteo observation. The earlier command-line success is `checkpoint/cli_success_trace.json`. The credit-balance failure is `checkpoint/failed_credit_balance_trace.json`. That failure took the error branch and has no tool call.
 
 Hidden model reasoning is not stored. Each tool selection, permission decision, and tool result share a `step` number. The selection and the trace record also share `tool_call_id`. There is no separate `event_id` field yet.
 
@@ -245,7 +249,7 @@ Planned links, after skills and subagents exist:
 - `event_id` on every event.
 - `parent_event_id` from a subagent event or a skill event back to the main-agent event that started it.
 
-The successful checkpoint trace links step 1 and tool call id `call_KanRnAJ970x4E2wK0zq4LoIi` across the selection, the permission decision, and the tool result. The preserved error trace, `failed_credit_balance_trace.json`, has `user_request` and `model_error` only. It has no `tool_call_id` because the model returned no call.
+The primary checkpoint trace links step 1 and tool call id `call_olMsbdaMh8Lq1fKaeKotUn7x` across the selection, the permission decision, and the tool result. The preserved error trace, `failed_credit_balance_trace.json`, has `user_request` and `model_error` only. It has no `tool_call_id` because the model returned no call.
 
 ### Interface
 
