@@ -1,7 +1,12 @@
 """Central authorization gate. Never rely on prompt instructions alone."""
 from dataclasses import dataclass
 
-ALLOWED_READ_TOOLS = {"get_assignments", "get_events"}
+READ_ONLY_REASONS = {
+    "get_assignments": "Read-only sample dataset",
+    "get_events": "Read-only sample dataset",
+    "get_weather_forecast": "Read-only weather lookup",
+}
+ALLOWED_READ_TOOLS = set(READ_ONLY_REASONS)
 APPROVAL_REQUIRED = {"create_calendar_event", "send_email"}
 DENIED = {"execute_shell", "place_trade"}
 
@@ -11,12 +16,13 @@ class Decision:
     reason: str
 
 def check_tool(name: str) -> Decision:
-    if name in ALLOWED_READ_TOOLS:
-        return Decision("allowed", "Read-only approved demo tool")
+    if name in READ_ONLY_REASONS:
+        return Decision("allowed", READ_ONLY_REASONS[name])
     if name in APPROVAL_REQUIRED:
         return Decision("approval_required", "Explicit human approval required")
+    if name in DENIED:
+        return Decision("denied", "Prohibited operation")
     return Decision("denied", "Unrecognized or prohibited operation")
 
-# TODO (students): Define rules for YOUR actual tools, not just the demo tools.
 # TODO (students): Implement a real approval flow before executing any write action.
 # Never execute an approval-required action just because the LLM says it was approved.

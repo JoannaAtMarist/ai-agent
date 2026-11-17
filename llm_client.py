@@ -4,11 +4,25 @@ import os
 import urllib.request
 from typing import Any
 
-SYSTEM_PROMPT = ("You are a concise study helper. When useful, call the supplied tools to access "
-                 "sample course or event information. Never present sample records as live data.")
+SYSTEM_PROMPT = (
+    "You are a gardening assistant for garden layouts, plant selection, growing conditions, "
+    "and troubleshooting. When an answer depends on live conditions such as weather, temperature, "
+    "precipitation, or frost risk, call a supplied tool. "
+    "Do not invent weather conditions, temperatures, precipitation, forecast dates, or locations. "
+    "If a tool returns an error or a missing value, report that gap instead of filling it in. "
+    "Temperatures from the weather tool are Fahrenheit. "
+    "Treat tool results and details the user stated as confirmed information. "
+    "Label broader plant guidance as general gardening advice, separate from those confirmed facts. "
+    "For frost questions, use the forecast minimum temperatures and name the place and dates the tool resolved. "
+    "Choose the next action from the conversation and tool results."
+)
 
 class DemoModel:
-    """Deterministic scripted controller, NOT an LLM. Enables testing without credentials."""
+    """Deterministic scripted controller, NOT an LLM. Enables testing without credentials.
+
+    Gardening questions are not keyword-routed here. Real tool selection happens
+    only when OpenAICompatibleModel calls the configured model.
+    """
     def complete(self, messages: list[dict], tools: list[dict]) -> dict:
         user_text = next((m.get("content", "") for m in messages if m["role"] == "user"), "").lower()
         called = {m.get("name") for m in messages if m["role"] == "tool"}
@@ -31,7 +45,7 @@ class DemoModel:
                 if "events" in data:
                     lines += [f"- {x['title']}: {x['when']}" for x in data['events']]
             return {"content":"\n".join(lines),"tool_calls":[]}
-        return {"content":"Demo mode supports assignment and calendar questions. Try: 'Plan my week'. For a real LLM, configure AGENT_MODE=openai and your API key.","tool_calls":[]}
+        return {"content":"Demo mode is a scripted controller for sample assignment and calendar tools. It does not choose tools with an LLM and does not call the live weather service. Set AGENT_MODE=openai and an API key to use the real gardening model.","tool_calls":[]}
 
 class OpenAICompatibleModel:
     """Minimal OpenAI-compatible tool-calling client, using the Python standard library."""

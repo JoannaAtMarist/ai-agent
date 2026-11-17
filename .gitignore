@@ -218,3 +218,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Saved agent traces. Sanitized of API keys, but they can contain user questions.
+traces/

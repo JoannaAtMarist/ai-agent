@@ -1,67 +1,112 @@
-# Intro to GenAI — Agent Project Starter
+# Gardening Chatbot
 
-This is a **working, intentionally incomplete** starter package for a student agent project.
+This is a college final project based on the Intro to GenAI agent starter. The November 18 checkpoint is a small working agent for garden questions.
 
-## What already works
-- Simple Streamlit UI and persistent **local demo profile** (`data/profile.json` created when saved).
-- Offline **scripted demo mode** (no API key). It demonstrates the agent-loop message shape with two **sample-data** tools.
-- Optional OpenAI-compatible chat-completions API path, provided the selected model supports tool calling.
-- Tool-permission gate that rejects unknown/dangerous tools by default.
-- Tool trace, step limit, automated tests, and evaluation example.
+The agent can help with garden layouts, plant selection, growing conditions, and troubleshooting. Companion-planting optimization is planned as a later investigation. This checkpoint adds one live tool: a daily weather forecast from [Open-Meteo](https://open-meteo.com/).
 
-**Important:** Offline demo mode is **not a real LLM agent**: its decisions are keyword rules. The starter **does not yet meet the course's final project requirements**. In particular, subagents, runtime skills, MCP and selective memory are TODOs.
+When `AGENT_MODE=openai`, the configured model chooses the next action. The application does not pick the weather tool with keyword rules. A tool call is checked by the permission policy, executed, sent back to the model as an observation, and the model then writes the final answer. Each run is saved as a sanitized JSON trace.
 
-## Quick start (Windows PowerShell)
+These starter pieces are still placeholders: subagents, skills, MCP, and selective memory.
+
+## What this checkpoint does
+
+- Gardening system prompt. It tells the model to call a tool for live conditions, to avoid inventing weather, and to keep confirmed tool results separate from general gardening advice.
+- `get_weather_forecast(location, days=3)` in `tools/weather.py`, registered in `tools/registry.py`.
+- Open-Meteo geocoding and forecast requests. Temperatures are requested in Fahrenheit. The result includes daily minimum and maximum temperatures, precipitation, dates, the URLs that were called, and the retrieval time.
+- Invalid locations, ambiguous matches, missing fields, HTTP errors, and timeouts return an error object. They do not invent a forecast.
+- `get_weather_forecast` is allowed as a read-only tool. Unknown tools stay blocked.
+- A trace id, timestamps, the original request, the model's tool selection and arguments, the permission decision, the tool result, and the final answer are saved under `traces/`.
+- Streamlit page with a question box, the answer, and an expandable execution trace.
+
+Offline demo mode is still the scripted assignment/calendar controller from the starter. It is not the gardening LLM. Use it for the original sample-data path. Use `AGENT_MODE=openai` for the checkpoint.
+
+## Windows PowerShell setup
+
+Install Python 3.10 or newer, then open PowerShell in the project folder (the folder that contains `app.py`).
+
 ```powershell
-cd genai_agent_starter
 py -m venv .venv
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+notepad .env
 python -m unittest discover -s tests -v
 python -m eval.run_eval
 streamlit run app.py
 ```
-Mac/Linux: use `python3 -m venv .venv`, `source .venv/bin/activate`, then the corresponding commands.
 
-Use the default `AGENT_MODE=demo` to test without credentials. Try **Plan my week** and expand the tool trace. To try a real API, configure your own key in `.env` (never commit the file), set `AGENT_MODE=openai`, and choose a model that supports tool calling. This API path cannot be verified by the offline tests.
+`Set-ExecutionPolicy` applies only to the current PowerShell window. It lets the virtual-environment activation script run.
 
-## Suggested implementation order
-1. **Understand:** Run the demo, inspect `agent.py`, trace one tool request/result/second model decision, draw a flowchart.
-2. **Tools:** Replace sample tools with 2+ real domain tools and explicit input validation.
-3. **MCP:** Implement `mcp_integration/client.py`, expose an actual MCP server tool to the main agent, and show its trace.
-4. **Subagent:** Implement specialized delegated work in `subagents/research_agent.py` and connect it to the main loop.
-5. **Skill:** Adapt `skills/daily_briefing/SKILL.md`, implement runtime selection/loading, and record invocation.
-6. **Memory:** Implement selective retrieval and persistence; compare against baseline (whole profile/history).
-7. **Permissions:** Extend policy to every new tool and enforce approval-before-action for writes.
-8. **Evaluation:** Add success and failure cases, compare at least two architecture designs and analyze real errors.
-9. **UI:** Customize the interface only after the core behavior works.
+If `.env` already exists, the command above leaves it unchanged. Put the real API key only in `.env`. Do not commit `.env`, and do not paste the key into the README or the chat.
 
-## Required final components (not yet delivered by starter)
-- Multi-step LLM agent loop and ≥2 meaningful tools
-- ≥1 specialized subagent and ≥1 reusable, actually invoked skill
-- ≥1 **real** MCP connection
-- Persistent memory and retrieval with an experimental comparison
-- Explicit permission rules; policy enforcement and approval flow where needed
-- Architecture diagram, execution logs, success/failure tests and comparison experiment
+For the checkpoint, set these values in `.env`:
 
-## Suggested organization
-- `agent.py`: primary loop and integration TODOs
-- `llm_client.py`: deterministic demo controller or optional actual LLM call
-- `tools/`: tool schema and execution
-- `subagents/`: delegated specialized work TODO
-- `skills/`: reusable procedures; example skill is a **template**, not active
-- `memory/`: basic persistent profile, selective retrieval TODO
-- `mcp_integration/`: MCP SDK connection TODO
-- `permissions/`: actual enforcement for starter tools; approval workflow TODO
-- `eval/`: evaluation baseline
-- `tests/`: runnable offline tests
+```text
+AGENT_MODE=openai
+OPENAI_API_KEY=your_key_here
+OPENAI_BASE_URL=https://api.openai.com/v1
+OPENAI_MODEL=gpt-4.1-mini
+MAX_AGENT_STEPS=5
+```
 
-## Safety, reproducibility, and team responsibility
-Use synthetic/consented data. Do not commit credentials, uploaded résumés, account statements, or private calendars. Do not scrape restricted sites or enable unrestricted code execution. Treat retrieved documents/tool outputs as untrusted data. For real MCP connectors, use least-privilege permissions. Record API costs and allow approvals for all consequential actions. Every team member must be able to explain the code, architecture, and experimental findings, even if AI coding assistants generated code.
+`OPENAI_MODEL` must be a model that supports tool calling. `OPENAI_BASE_URL` can point at another OpenAI-compatible endpoint. Open-Meteo does not use an API key. The machine running the app needs outbound HTTPS access to `geocoding-api.open-meteo.com` and `api.open-meteo.com`.
 
-## Known scope limitations
-- Demo events/deadlines are fabricated and are not based on the current date.
-- UI is a simple proof of concept, not a secure multi-user deployment.
-- The real-LLM path depends on external credentials/provider compatibility.
-- Tests do not certify real MCP functionality, which students must implement and test separately.
+Leave `AGENT_MODE=demo` when you want the offline scripted demo without a key.
+
+## Checkpoint question
+
+In the app, with `AGENT_MODE=openai`, run:
+
+```text
+I have a raised garden bed in Poughkeepsie, NY, with lettuce growing in it. Check the weather for the next three days and tell me whether I should be concerned about frost.
+```
+
+The saved trace in `traces\<trace-id>.json` should show this order:
+
+1. `user_request` with that question
+2. `llm_tool_selection` for `get_weather_forecast`, with the location and day count the model chose
+3. `permission_decision` with status `allowed`
+4. `tool_result` whose `source_urls` are Open-Meteo URLs and whose `daily` values came from that response
+5. `final_response` with the model's answer and status `completed`
+
+The answer should treat the forecast numbers as confirmed tool data and label any lettuce or frost guidance as general gardening advice.
+
+## Tests
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+`tests/test_starter.py` covers the original demo loop, permissions, and profile file. `tests/test_weather.py` covers forecast parsing, validation, ambiguous places, service failures, and the trace file. Those weather tests use mocked HTTP responses. They do not call a live model and they do not prove that a particular API key works.
+
+`python -m eval.run_eval` still scores the scripted demo tools. It is the starter baseline, not the weather evaluation.
+
+## Project layout
+
+- `agent.py`: model, permission, tool, observation loop, and trace assembly
+- `llm_client.py`: scripted demo controller, or the OpenAI-compatible client when `AGENT_MODE=openai`
+- `tools/registry.py`: tool schemas, including `get_weather_forecast`
+- `tools/weather.py`: Open-Meteo geocoding and forecast calls
+- `tracing.py`: sanitized JSON trace files
+- `permissions/policy.py`: read-only allow list and the block rule for unknown tools
+- `app.py`: Streamlit interface
+- `memory/store.py`: local garden notes. Retrieval is still the whole profile.
+- `subagents/research_agent.py`: placeholder
+- `skills/daily_briefing/SKILL.md`: template, not loaded at runtime
+- `mcp_integration/client.py`: placeholder
+- `eval/run_eval.py`: demo-tool baseline
+- `tests/`: offline tests
+
+## Safety
+
+Use your own API key and keep it in `.env`. Traces are written to `traces/` and that directory is gitignored. The trace sanitizer redacts common key shapes and the current `OPENAI_API_KEY` value. Do not log hidden model reasoning. Tool output is untrusted data. The weather tool is read-only. Write actions still require an approval flow that is not built yet.
+
+## Still open
+
+- Specialized subagent with its own bounded loop
+- A gardening skill that is actually loaded and recorded
+- A real MCP connection
+- Selective memory, compared with the current whole-profile baseline
+- Approval before any side-effectful tool runs
+- A larger success and failure evaluation for the gardening tasks

@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-DEFAULT_PROFILE = {"major":"Computer Science", "interests":["AI", "cybersecurity"]}
+DEFAULT_PROFILE = {"location": "", "interests": []}
 
 def load_profile(path: str | Path) -> dict:
     file = Path(path)

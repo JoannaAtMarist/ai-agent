@@ -7,17 +7,33 @@ from permissions.policy import check_tool
 from memory.store import load_profile, save_profile
 
 class StarterTests(unittest.TestCase):
+    def setUp(self):
+        self._traces = tempfile.TemporaryDirectory()
+        self.trace_dir = self._traces.name
+
+    def tearDown(self):
+        self._traces.cleanup()
+
     def test_demo_tool_loop(self):
-        result=run_agent("Plan my week")
+        result=run_agent("Plan my week", trace_dir=self.trace_dir)
         self.assertEqual(result["stopped_reason"], "completed")
         self.assertEqual([t["tool"] for t in result["trace"]],["get_assignments","get_events"])
         self.assertIn("sample-data",result["answer"])
+        self.assertEqual(result["request"], "Plan my week")
+        self.assertTrue(result["trace_id"])
+        self.assertEqual(result["events"][0]["event"], "user_request")
+        self.assertEqual(result["events"][1]["event"], "llm_tool_selection")
+        self.assertEqual(result["events"][1]["tool"], "get_assignments")
+        self.assertEqual(result["events"][-1]["event"], "final_response")
+        self.assertTrue(Path(result["trace_path"]).is_file())
 
     def test_non_tool_question(self):
-        self.assertEqual(run_agent("Hello")["trace"],[])
+        result=run_agent("Hello", trace_dir=self.trace_dir)
+        self.assertEqual(result["trace"],[])
+        self.assertEqual(result["request"], "Hello")
 
     def test_step_limit(self):
-        result=run_agent("Plan my week",max_steps=1)
+        result=run_agent("Plan my week", max_steps=1, trace_dir=self.trace_dir)
         self.assertEqual(result["stopped_reason"],"step_limit")
 
     def test_permissions(self):
@@ -37,7 +53,7 @@ class StarterTests(unittest.TestCase):
                 if any(x["role"]=="tool" for x in messages):
                     return {"content":"Blocked as expected","tool_calls":[]}
                 return {"content":None,"tool_calls":[{"id":"x","type":"function","function":{"name":"place_trade","arguments":"{}"}}]}
-        result=run_agent("Buy shares",model=RogueModel())
+        result=run_agent("Buy shares", model=RogueModel(), trace_dir=self.trace_dir)
         self.assertEqual(result["trace"][0]["permission"],"denied")
         self.assertEqual(result["stopped_reason"],"completed")
 
