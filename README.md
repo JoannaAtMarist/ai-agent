@@ -2,6 +2,8 @@
 
 This is a college final project based on the Intro to GenAI agent starter. The November 18 checkpoint is a small working agent for garden questions.
 
+Cursor is not required. Any machine with Python 3.10 or newer can create a virtual environment, install `requirements.txt`, fill in `.env`, and run `streamlit run app.py`.
+
 The agent can help with garden layouts, plant selection, growing conditions, and troubleshooting. Companion-planting optimization is planned as a later investigation. It can call a live daily forecast from [Open-Meteo](https://open-meteo.com/), historical frost dates, and a USDA hardiness zone.
 
 When `AGENT_MODE=openai`, the configured model chooses the next action. The application does not pick the weather tool with keyword rules. A tool call is checked by the permission policy, executed, sent back to the model as an observation, and the model then writes the final answer. Each run is saved as a sanitized JSON trace.
@@ -16,14 +18,16 @@ Saved garden plans are read through a local MCP server. Garden notes persist in 
 - Open-Meteo geocoding and forecast requests. Temperatures are requested in Fahrenheit. The result includes daily minimum and maximum temperatures, precipitation, dates, the URLs that were called, and the retrieval time.
 - Invalid locations, ambiguous matches, missing fields, HTTP errors, and timeouts return an error object. They do not invent a forecast.
 - `get_weather_forecast` is allowed as a read-only tool. Unknown tools stay blocked.
-- A trace id, timestamps, the original request, the model's tool selection and arguments, the permission decision, the tool result, and the final answer are saved under `traces/`.
+- A trace id, timestamps, the original request, the model's tool selection and arguments, the permission decision, the tool result, and the final answer are saved under `traces/`. Each event also has an event id, the run id, the agent that produced it (`parent`, `garden_planner`, or `application`), and a timestamp. Skill loads and planner events point back at the parent event that started them. `completion` is `completed`, `partial`, `tool_failure`, `step_limit`, or `error`. `stopped_reason` remains how the loop exited.
 - Streamlit page with a question box, the answer, and an expandable execution trace.
 
 Offline demo mode is still the scripted assignment/calendar controller from the starter. It is not the gardening LLM. Use it for the original sample-data path. Use `AGENT_MODE=openai` for the checkpoint.
 
-## Windows PowerShell setup
+## Setup
 
-Install Python 3.10 or newer, then open PowerShell in the project folder (the folder that contains `app.py`).
+Install Python 3.10 or newer. Open a terminal in the project folder (the folder that contains `app.py`). Do not put a real API key in the shell history, the README, or a trace.
+
+### Windows PowerShell
 
 ```powershell
 py -m venv .venv
@@ -37,11 +41,41 @@ python -m eval.run_eval
 streamlit run app.py
 ```
 
-`Set-ExecutionPolicy` applies only to the current PowerShell window. It lets the virtual-environment activation script run. The requirements install includes the MCP SDK. The agent starts that local server on its own; see Saved garden plans below.
+`Set-ExecutionPolicy` applies only to the current PowerShell window. It lets the virtual-environment activation script run.
 
-If `.env` already exists, the command above leaves it unchanged. Put the real API key only in `.env`. Do not commit `.env`, and do not paste the key into the README or the chat.
+### Linux or macOS
 
-For the checkpoint, set these values in `.env`:
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+test -f .env || cp .env.example .env
+python -m unittest discover -s tests -v
+python -m eval.run_eval
+streamlit run app.py
+```
+
+The requirements install includes Streamlit, `python-dotenv`, and the official MCP Python SDK (`mcp`). The agent starts and stops the local garden-plan server on its own. No separate MCP process has to be launched, and that server does not use the OpenAI key.
+
+If `.env` already exists, leave it unchanged. Put the real API key only in `.env`. Do not commit `.env`.
+
+## Environment variables
+
+| Name | Role |
+| --- | --- |
+| `AGENT_MODE` | `openai` calls the configured model. `demo` is the offline scripted assignment controller. |
+| `OPENAI_API_KEY` | Key for the OpenAI-compatible API. Leave it empty in `.env.example`. |
+| `OPENAI_BASE_URL` | API root. Default `https://api.openai.com/v1`. |
+| `OPENAI_MODEL` | Tool-calling model. Default `gpt-4.1-mini`. |
+| `MAX_AGENT_STEPS` | Parent loop budget. Default 5. Set 10–15, or use the sidebar control, for a longer run. |
+| `MAX_GARDEN_PLANNER_STEPS` | Planner budget. Default 16, which allows 15 tool steps and a summary. |
+| `MCP_TIMEOUT_SECONDS` | Per-call wait for the garden-plan server. Default 10. |
+| `GARDEN_PLANS_DIR` | Saved-plan directory. Default `data/garden_plans`. |
+| `TRACE_DIR` | Trace files. Default `traces`. |
+| `GARDEN_PROFILE_FILE` | Stored garden notes. Default `data/profile.json`. |
+| `GARDEN_APPROVAL_LEDGER` | One-time approval grants. Default `data/approval_ledger.json`. |
+
+For a live run, set these values in `.env`:
 
 ```text
 AGENT_MODE=openai
@@ -51,7 +85,9 @@ OPENAI_MODEL=gpt-4.1-mini
 MAX_AGENT_STEPS=5
 ```
 
-`OPENAI_MODEL` must be a model that supports tool calling. `OPENAI_BASE_URL` can point at another OpenAI-compatible endpoint. If `OPENAI_BASE_URL` or `OPENAI_MODEL` is unset, the client uses `https://api.openai.com/v1` and `gpt-4.1-mini`. If `MAX_AGENT_STEPS` is unset, the loop uses 5. Open-Meteo, the frost-date source, and the hardiness-zone source do not use an API key. The machine running the app needs outbound HTTPS access to `geocoding-api.open-meteo.com`, `api.open-meteo.com`, `blissgarden.com`, and `phzmapi.org`.
+`OPENAI_MODEL` must be a model that supports tool calling. `OPENAI_BASE_URL` can point at another OpenAI-compatible endpoint. If `OPENAI_BASE_URL` or `OPENAI_MODEL` is unset, the client uses `https://api.openai.com/v1` and `gpt-4.1-mini`. If `MAX_AGENT_STEPS` is unset, the loop uses 5. If `MAX_GARDEN_PLANNER_STEPS` is unset, the planner uses 16. Open-Meteo, the frost-date source, and the hardiness-zone source do not use an API key. The machine running the app needs outbound HTTPS access to `geocoding-api.open-meteo.com`, `api.open-meteo.com`, `blissgarden.com`, and `phzmapi.org`.
+
+The Streamlit sidebar sets the parent and planner budgets for the next run, from 1 to 30, so a 10–15 step stress test does not require editing `.env`. **Reset session** clears the question, answer, trace, and pending approvals on the page. It does not delete `data/profile.json` or the approval ledger. The page shows the run id, a download for the trace file, tool errors, and whether the outcome was completed, partial, a tool failure, a step limit, or a model error. Approve and Deny still apply to one proposed garden-note change.
 
 `OPENAI_API_KEY` must be a key for an account that still has API credits. An earlier live call was rejected with HTTP 429, code `credit_balance_exhausted`. That file is `checkpoint/failed_credit_balance_trace.json`. A later call with the configured key completed. Do not paste the key into the README, the chat, or a trace.
 
@@ -140,7 +176,9 @@ Tools:
 - `list_saved_garden_plans()` lists plan ids, labels, and titles in the garden-plans directory.
 - `read_saved_garden_plan(plan_id)` reads one `*.json` plan. `plan_id` is a single file name such as `sample_raised_bed.json`.
 
-The directory is `data/garden_plans/`, or `GARDEN_PLANS_DIR` when that variable is set. The server opens that directory and reads only a regular file whose name matches the plan id. It rejects nested paths, symlink entries, and files whose resolved path leaves the directory. It has no write tool. `data/garden_plans/sample_raised_bed.json` is labeled `SAMPLE` and includes bed length, bed width, location, sunlight, and plant preferences.
+The directory is `data/garden_plans/`, or `GARDEN_PLANS_DIR` when that variable is set. The server reads only a regular file whose name matches the plan id. It rejects nested paths, symlink entries, and files whose resolved path leaves the directory. It has no write tool. `data/garden_plans/sample_raised_bed.json` is labeled `SAMPLE` and includes bed length, bed width, location, sunlight, and plant preferences.
+
+On POSIX the server opens the directory with a directory descriptor and `O_NOFOLLOW`, then reads members through that descriptor. Windows does not provide directory descriptors or `O_NOFOLLOW`. There the server lists the directory by path, rejects any name that is not a single plan id, checks `lstat` without following links, and opens the file with `FILE_FLAG_OPEN_REPARSE_POINT` so a symlink or junction is not followed. The opened file is accepted only when it is a regular file, its file index still matches that `lstat`, and its final path is that plan id inside the garden-plans directory. A check that cannot be proven fails closed.
 
 Unknown tool names stay denied. A server that is down, a timed-out call, a missing plan, or a response that is not the expected JSON object becomes an error in the trace. The agent does not replace that error with a made-up plan. Discovery, the permission decision, the call, its arguments, its result, and its duration are stored in the run trace. The trace sanitizer redacts secret-shaped text.
 
@@ -152,7 +190,7 @@ Unknown tool names stay denied. A server that is down, a timed-out call, a missi
 python -m unittest discover -s tests -v
 ```
 
-`tests/test_starter.py` covers the original demo loop, permissions, and profile file. `tests/test_weather.py` covers forecast parsing, validation, ambiguous places, service failures, and the trace file. `tests/test_garden_climate.py` covers frost dates, hardiness zones, unsupported places, and a scripted multi-tool trace. `tests/test_mcp_garden_plans.py` covers the local garden-plan MCP server, including one test that starts the stdio client and server. Those tests use mocked HTTP responses where a forecast is involved. They do not call a live model and they do not prove that a particular API key works.
+`tests/test_starter.py` covers the original demo loop, permissions, and profile file. `tests/test_weather.py` covers forecast parsing, validation, ambiguous places, service failures, and the trace file. `tests/test_garden_climate.py` covers frost dates, hardiness zones, unsupported places, and a scripted multi-tool trace. `tests/test_mcp_garden_plans.py` covers the local garden-plan MCP server, including one test that starts the stdio client and server. `tests/test_trace_surface.py` covers trace ids, completion status, redaction, the Windows-compatible plan reader, and session reset. Those tests use mocked HTTP responses where a forecast is involved. They do not call a live model and they do not prove that a particular API key works.
 
 `python -m eval.run_eval` still scores the scripted demo tools. It is the starter baseline, not the weather evaluation.
 
@@ -169,10 +207,13 @@ python -m unittest discover -s tests -v
 - `app.py`: Streamlit interface
 - `checkpoint/`: saved live-run trace and the separate Open-Meteo sample described above
 - `memory/store.py`: local garden notes. Retrieval keeps the fields that match the question and labels them as remembered.
-- `subagents/research_agent.py`: placeholder
-- `skills/daily_briefing/SKILL.md`: template, not loaded at runtime
+- `subagents/garden_planner.py`: bounded garden-layout planner
+- `subagents/research_agent.py`: unused starter placeholder
+- `skills/garden_planning/SKILL.md`: procedure loaded by `load_skill`
+- `skills/daily_briefing/SKILL.md`: starter template, not loaded at runtime
 - `mcp_integration/client.py`: stdio MCP client for saved garden plans
 - `mcp_integration/server.py`: read-only garden-plan MCP server
+- `ui_session.py`: reset, step-limit bounds, and trace download helpers
 - `data/garden_plans/`: saved plans, including the labeled sample plan
 - `eval/run_eval.py`: demo-tool baseline
 - `tests/`: offline tests

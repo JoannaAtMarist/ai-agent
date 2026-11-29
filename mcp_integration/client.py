@@ -173,10 +173,7 @@ class GardenPlansSession:
         if thread is not None:
             thread.join(timeout=3)
         for pid in self._leftover_pids():
-            try:
-                os.kill(pid, signal.SIGKILL)
-            except OSError:
-                pass
+            _terminate_pid(pid)
         if loop is not None and not loop.is_running() and not loop.is_closed():
             loop.close()
 
@@ -525,6 +522,17 @@ def _plans_label(path: Path) -> str:
         return str(path.resolve().relative_to(PROJECT_ROOT))
     except (OSError, ValueError):
         return path.name
+
+
+def _terminate_pid(pid: int) -> None:
+    """SIGKILL is Unix-only. Windows process termination uses SIGTERM."""
+    kill = getattr(signal, "SIGKILL", None)
+    if kill is None:
+        kill = signal.SIGTERM
+    try:
+        os.kill(pid, kill)
+    except OSError:
+        pass
 
 
 def _matching_pids(marker: str) -> list[int]:

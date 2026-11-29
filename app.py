@@ -8,6 +8,15 @@ from agent import run_agent
 from memory.store import diff_form, load_profile
 from permissions.policy import approve_and_commit, commit_form, deny_memory_change, propose_memory_change
 from tracing import sanitize
+from ui_session import (
+    MAX_STEP_LIMIT,
+    MIN_STEP_LIMIT,
+    clamp_step_limit,
+    completion_label,
+    reset_conversation,
+    tool_error_lines,
+    trace_download,
+)
 
 load_dotenv()
 PROFILE_FILE = Path(os.getenv("GARDEN_PROFILE_FILE", "data/profile.json"))
@@ -31,6 +40,10 @@ if "last_result" not in st.session_state:
     st.session_state.last_result = None
 if "last_decision" not in st.session_state:
     st.session_state.last_decision = None
+if "prompt_generation" not in st.session_state:
+    st.session_state.prompt_generation = 0
+if "pending_trace_id" not in st.session_state:
+    st.session_state.pending_trace_id = None
 
 profile = load_profile(PROFILE_FILE)
 generation = st.session_state.form_generation
@@ -94,31 +107,86 @@ with st.sidebar:
     st.write("Mode:", mode)
     if mode.lower() != "openai":
         st.info("Demo mode does not use a real LLM. Set AGENT_MODE=openai in .env for live tool selection.")
+    st.header("Step limits")
+    parent_steps = st.number_input(
+        "Parent step limit",
+        min_value=MIN_STEP_LIMIT,
+        max_value=MAX_STEP_LIMIT,
+        value=clamp_step_limit(os.getenv("MAX_AGENT_STEPS", "5"), 5),
+        step=1,
+        help="Use 10–15 for a longer parent run. The default is 5.",
+    )
+    planner_steps = st.number_input(
+        "Planner step limit",
+        min_value=MIN_STEP_LIMIT,
+        max_value=MAX_STEP_LIMIT,
+        value=clamp_step_limit(os.getenv("MAX_GARDEN_PLANNER_STEPS", "16"), 16),
+        step=1,
+        help="Use 10–15 to cap the planner. The default 16 leaves room for 15 tool steps and a summary.",
+    )
 
+DEFAULT_PROMPT = (
+    "I have a raised garden bed in Poughkeepsie, NY, with lettuce growing in it. "
+    "Check the weather for the next three days and tell me whether I should be concerned about frost."
+)
 prompt = st.text_area(
     "Ask the gardening assistant",
-    value=(
-        "I have a raised garden bed in Poughkeepsie, NY, with lettuce growing in it. "
-        "Check the weather for the next three days and tell me whether I should be concerned about frost."
-    ),
+    value=DEFAULT_PROMPT,
     height=140,
+    key=f"prompt-{st.session_state.prompt_generation}",
 )
-if st.button("Run agent"):
+run_col, reset_col = st.columns(2)
+if run_col.button("Run agent"):
     try:
-        result = run_agent(prompt, load_profile(PROFILE_FILE), trace_dir=TRACE_DIR)
+        result = run_agent(
+            prompt,
+            load_profile(PROFILE_FILE),
+            trace_dir=TRACE_DIR,
+            max_steps=int(parent_steps),
+            subagent_max_steps=int(planner_steps),
+        )
         st.session_state.last_result = result
         st.session_state.pending = list(result.get("pending_approvals") or [])
         st.session_state.pending_trace_id = result.get("trace_id")
     except Exception as exc:
-        st.session_state.last_result = None
+        saved = getattr(exc, "agent_trace", None)
+        st.session_state.last_result = saved if isinstance(saved, dict) else None
         st.session_state.pending = []
+        st.session_state.pending_trace_id = saved.get("trace_id") if isinstance(saved, dict) else None
         st.error(sanitize(str(exc)))
+if reset_col.button("Reset session"):
+    reset_conversation(st.session_state)
+    st.rerun()
+st.caption("Reset session clears this page only. Stored garden notes and the approval ledger stay on disk.")
 
 result = st.session_state.last_result
 if result:
+    completion = result.get("completion") or result.get("status")
+    label = completion_label(completion if isinstance(completion, str) else None)
+    if completion == "completed":
+        st.success(label)
+    elif completion in {"tool_failure", "error"}:
+        st.error(label)
+    else:
+        st.warning(label)
+    st.caption(f"Loop status: {result.get('status')}. Outcome: {label}.")
+    st.markdown("**Run id**")
+    st.code(str(result.get("trace_id") or ""), language=None)
+    st.download_button(
+        "Download execution trace",
+        data=trace_download(result),
+        file_name=f"{result.get('trace_id') or 'trace'}.json",
+        mime="application/json",
+    )
+    error_lines = tool_error_lines(result.get("events"))
+    if error_lines:
+        st.subheader("Tool errors")
+        for line in error_lines:
+            st.error(line)
+    if result.get("pending_approvals"):
+        st.warning("Approval is still pending. Stored notes were not changed.")
     st.subheader("Answer")
     st.markdown(result["answer"])
-    st.caption(f"Status: {result['status']}")
     retrieval = next((event for event in result.get("events") or [] if event.get("via") == "turn_context"), None)
     if retrieval:
         with st.expander("Notes used for this reply"):
@@ -136,6 +204,10 @@ if result:
             "finished_at": result.get("finished_at"),
             "request": result.get("request"),
             "status": result.get("status"),
+            "completion": result.get("completion"),
+            "max_steps": result.get("max_steps"),
+            "subagent_max_steps": result.get("subagent_max_steps"),
+            "tool_error_count": result.get("tool_error_count"),
             "answer": result.get("answer"),
             "events": result.get("events"),
         })
@@ -145,6 +217,7 @@ if result:
 pending = st.session_state.pending
 if pending:
     st.subheader("Approval needed")
+    st.warning("A garden-note change is waiting. Nothing is written until you approve that exact change.")
     st.caption("Approve or deny one proposed change. That choice cannot be reused for a different change.")
     trace_id = st.session_state.get("pending_trace_id")
     for index, proposal in enumerate(list(pending)):

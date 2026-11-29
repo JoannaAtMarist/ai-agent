@@ -1,0 +1,13 @@
+{
+  "location": "Ithaca, NY",
+  "bed_length": "4 ft",
+  "bed_width": "4 ft",
+  "sunlight": "full_sun",
+  "preferred_plants": [
+    "lettuce",
+    "radish"
+  ],
+  "preferences": [
+    "avoid chemical pesticides"
+  ]
+}

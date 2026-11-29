@@ -6,13 +6,15 @@ tool list, and packages tool observations into a structured result.
 import json
 import os
 import re
+import time
 from collections import Counter
-from typing import Any
+from typing import Any, Callable
 
 from data.plant_catalog import resolve_plant
 from permissions.policy import Decision, check_tool
 from skills.loader import load_skill
 from tools.registry import TOOL_SCHEMAS, execute_tool
+from tracing import TraceLog, classify_completion, classify_planner, result_error, utc_now
 
 PLANNER_TOOL_NAMES = (
     "get_plant_info",
@@ -109,6 +111,7 @@ def run_garden_planner(
     model: Any = None,
     max_steps: int | None = None,
     parent_events: list | None = None,
+    emit: Callable[[dict], dict] | None = None,
     parent_step: int | None = None,
     parent_tool_call_id: str | None = None,
 ) -> dict:
@@ -130,6 +133,7 @@ def run_garden_planner(
             model=model,
             max_steps=max_steps,
             parent_events=parent_events,
+            emit=emit,
             parent_step=parent_step,
             parent_tool_call_id=parent_tool_call_id,
         )
@@ -145,21 +149,25 @@ def _run(
     model: Any,
     max_steps: int | None,
     parent_events: list | None,
+    emit: Callable[[dict], dict] | None,
     parent_step: int | None,
     parent_tool_call_id: str | None,
 ) -> dict:
     from llm_client import get_model
-    from tracing import utc_now
 
     limit = planner_step_limit(max_steps)
     model = model or get_model()
-    events: list[dict] = []
+    local_log = TraceLog(trace_id="planner")
+    events: list[dict] = [] if emit is not None else local_log.events
     nested: list[dict] = []
 
     def record(event: dict) -> None:
-        events.append(event)
-        if parent_events is not None:
-            parent_events.append(event)
+        if emit is not None:
+            events.append(emit(event))
+        else:
+            local_log.add(event, agent=SUBAGENT_NAME)
+        if parent_events is not None and emit is None:
+            parent_events.append(events[-1])
 
     record({
         "event": "subagent_handoff",
@@ -175,6 +183,7 @@ def _run(
     skill = load_skill(SKILL_NAME)
     if skill.get("error"):
         summary = "Garden planning skill could not be loaded."
+        outcome = _outcome(stopped_reason="error", summary=summary, error=skill["error"])
         record({
             "event": "subagent_result",
             "timestamp": utc_now(),
@@ -182,9 +191,9 @@ def _run(
             "parent_step": parent_step,
             "parent_tool_call_id": parent_tool_call_id,
             "stopped_reason": "error",
+            "completion": outcome["completion"],
             "summary": summary,
         })
-        outcome = _outcome(stopped_reason="error", summary=summary, error=skill["error"])
         return {"outcome": outcome, "nested_trace": nested, "events": events}
 
     record({
@@ -232,6 +241,7 @@ def _run(
                 arguments, parse_error = _parse_arguments(call)
                 decision = check_subagent_tool(name)
                 timestamp = utc_now()
+                started = time.perf_counter()
                 record({
                     "event": "llm_tool_selection",
                     "timestamp": timestamp,
@@ -250,6 +260,7 @@ def _run(
                     "parent_step": parent_step,
                     "parent_tool_call_id": parent_tool_call_id,
                     "step": step + 1,
+                    "tool_call_id": call.get("id"),
                     "tool": name,
                     "status": decision.status,
                     "reason": decision.reason,
@@ -266,6 +277,7 @@ def _run(
                     result = _annotate_validation(name, arguments, result, last_layout)
                     if name == "calculate_garden_layout" and isinstance(result, dict) and result.get("ok"):
                         last_layout = result
+                duration_ms = round((time.perf_counter() - started) * 1000, 1)
                 nested_record = {
                     "step": step + 1,
                     "timestamp": timestamp,
@@ -277,6 +289,7 @@ def _run(
                     "arguments": arguments,
                     "permission": decision.status,
                     "permission_reason": decision.reason,
+                    "duration_ms": duration_ms,
                     "result": result,
                 }
                 if name == "validate_garden_layout" and isinstance(result, dict):
@@ -289,7 +302,10 @@ def _run(
                     "parent_step": parent_step,
                     "parent_tool_call_id": parent_tool_call_id,
                     "step": step + 1,
+                    "tool_call_id": call.get("id"),
                     "tool": name,
+                    "duration_ms": duration_ms,
+                    "error": result_error(result),
                     "result": result,
                 })
                 messages.append({
@@ -319,6 +335,7 @@ def _run(
         "parent_step": parent_step,
         "parent_tool_call_id": parent_tool_call_id,
         "stopped_reason": outcome["stopped_reason"],
+        "completion": outcome["completion"],
         "steps_used": outcome["steps_used"],
         "revised": outcome["revised"],
         "validation_used_calculator_layout": outcome["validation_used_calculator_layout"],
@@ -397,7 +414,7 @@ def _package(constraints, nested, stopped, summary, steps_used, last_layout) -> 
             break
     if last_validate_args is not None:
         match = validation_matches_calculator(last_layout, last_validate_args)
-    return _outcome(
+    outcome = _outcome(
         stopped_reason=stopped,
         summary=summary,
         layout=last_layout,
@@ -407,7 +424,10 @@ def _package(constraints, nested, stopped, summary, steps_used, last_layout) -> 
         revised=_was_revised(nested),
         validation_used_calculator_layout=match,
         steps_used=steps_used,
+        trace=nested,
     )
+    outcome["completion"] = classify_planner(stopped, nested, validation, match)
+    return outcome
 
 
 def _outcome(**fields) -> dict:
@@ -423,6 +443,7 @@ def _outcome(**fields) -> dict:
         "validation_used_calculator_layout": fields.get("validation_used_calculator_layout"),
         "summary": fields.get("summary") or "",
         "steps_used": fields.get("steps_used") or 0,
+        "completion": classify_completion(fields["stopped_reason"], fields.get("trace") or []),
     }
     if fields.get("error"):
         outcome["error"] = fields["error"]
