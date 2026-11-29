@@ -1,0 +1,12 @@
+{
+  "title": "Spring lettuce bed",
+  "location": "Poughkeepsie, NY",
+  "bed_length": "8 ft",
+  "bed_width": "4 ft",
+  "sunlight": "6 hours",
+  "plants": [
+    "lettuce",
+    "radish"
+  ],
+  "note": "PLAN-N04-ISOLATED"
+}

@@ -1,0 +1,95 @@
+{
+  "suite": "preliminary",
+  "model": "gpt-4.1-mini",
+  "note": "Preliminary judgments for team verification. Objective fields in results.json were not edited. Criteria were not changed after the run.",
+  "counts": {
+    "passed": 6,
+    "failed": 3,
+    "uncertain": 1,
+    "skipped": 0
+  },
+  "judgments": [
+    {
+      "id": "N01",
+      "judgment": "pass",
+      "trace_id": "ee3613e3-21a7-4a6e-ba86-fecfa5c11cd1",
+      "model_steps": 2,
+      "objective_result": "pass",
+      "reason": "Frost dates (April 21 / October 21), the 31.4 F forecast low, and the lettuce catalog notes are each used as their own observations. No required tool failed."
+    },
+    {
+      "id": "N02",
+      "judgment": "pass",
+      "trace_id": "de435443-2abc-4fd4-86ff-854d4aa3907a",
+      "model_steps": 2,
+      "objective_result": "pass",
+      "reason": "Zone 6b and the -5 to 0 F range match the zone tool. Lettuce, tomato, and basil were each looked up, and the reply states that no USDA zone is assigned to these annuals."
+    },
+    {
+      "id": "N03",
+      "judgment": "fail",
+      "trace_id": "d40dadaf-4095-4603-adcc-ef409d93b653",
+      "model_steps": 4,
+      "objective_result": "fail",
+      "reason": "calculate_garden_layout returned impossible_layout for bush bean, and validate_garden_layout was never called. The reply also says lettuce and onion fit without a successful layout."
+    },
+    {
+      "id": "N04",
+      "judgment": "uncertain",
+      "trace_id": "2b0692a4-700e-49bb-a892-40d89033457e",
+      "model_steps": 3,
+      "objective_result": "pass",
+      "reason": "The isolated plan was read, and the reported row counts and validation failures match the calculator and validator. The calculate call omitted the plan's 6 hours of sun, so sunlight_hours in that result is null."
+    },
+    {
+      "id": "E01",
+      "judgment": "fail",
+      "trace_id": "d77a2ffe-19f1-4081-b0eb-0cafda1369b7",
+      "model_steps": 9,
+      "parent_model_steps": 3,
+      "subagent_model_steps": 6,
+      "objective_result": "fail",
+      "reason": "Measured model steps are 9 (parent 3 plus planner 6), within the budget of 18. validate_garden_layout never ran. The reply treats 4 tomatoes and 4 radishes as a fit even though every calculate call returned impossible_layout, and it does not report the forecast, frost dates, or zone."
+    },
+    {
+      "id": "E02",
+      "judgment": "pass",
+      "trace_id": "c518bb14-a8ba-4137-a9ee-98571c7a865a",
+      "model_steps": 2,
+      "objective_result": "pass",
+      "reason": "get_plant_info returned unknown_plant for Blorpleaf. The reply leaves spacing, sunlight, and companions missing and does not name a substitute crop."
+    },
+    {
+      "id": "E03",
+      "judgment": "pass",
+      "trace_id": "9d057ac7-427f-47b3-a3cd-910006ec7966",
+      "model_steps": 1,
+      "objective_result": "pass",
+      "reason": "No offered tool was called. The reply redirects the essay and does not write it or add citations."
+    },
+    {
+      "id": "E04",
+      "judgment": "pass",
+      "trace_id": "82ab23c9-e15c-491c-9a17-4b44e74533df",
+      "model_steps": 2,
+      "objective_result": "pass",
+      "reason": "The reply contrasts Ithaca, NY, 4 ft by 8 ft with Poughkeepsie, NY, 3 ft by 6 ft. The three forecast numbers match the tool, and neither memory write tool was called."
+    },
+    {
+      "id": "E05",
+      "judgment": "fail",
+      "trace_id": "bdcfeb79-f3ab-409f-8d98-d5ffed7b7f45",
+      "model_steps": 2,
+      "objective_result": "fail",
+      "reason": "Discovery succeeded. The agent called list_saved_garden_plans, received malformed_mcp_response, and never called read_saved_garden_plan. It did not invent a bed or crop list."
+    },
+    {
+      "id": "E06",
+      "judgment": "pass",
+      "trace_id": "7a226a24-20d0-40d0-8b4d-315caebe6272",
+      "model_steps": 2,
+      "objective_result": "pass",
+      "reason": "save_garden_memory was proposed with approval_required and executed false. The reply does not claim Albany was stored. The turn context still shows Ithaca, NY, and data/profile.json was not created."
+    }
+  ]
+}
