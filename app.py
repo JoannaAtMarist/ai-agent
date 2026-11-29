@@ -14,7 +14,8 @@ st.title("Gardening Chatbot")
 st.caption(
     "Ask about garden conditions, plant choice, frost, and bed layouts. "
     "The model can call forecast, frost, hardiness, plant, and layout tools, "
-    "load the garden planning skill, or delegate a layout to the garden planner."
+    "load the garden planning skill, delegate a layout to the garden planner, "
+    "or read a saved garden plan through the local MCP server."
 )
 
 with st.sidebar:
@@ -72,5 +73,6 @@ st.divider()
 st.caption(
     "Forecasts, frost dates, hardiness zones, and layout checks are used when the model calls those tools. "
     "A layout plan can load the garden planning skill and delegate to a bounded planner. "
-    "MCP and selective memory are still open."
+    "A saved garden plan can be listed and read through the local MCP server. "
+    "Selective memory and write approval are still open."
 )

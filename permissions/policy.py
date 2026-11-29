@@ -1,6 +1,10 @@
 """Central authorization gate. Never rely on prompt instructions alone."""
 from dataclasses import dataclass
 
+MCP_READ_REASONS = {
+    "list_saved_garden_plans": "Read-only MCP listing of saved garden plans",
+    "read_saved_garden_plan": "Read-only MCP read of one saved garden plan",
+}
 READ_ONLY_REASONS = {
     "get_assignments": "Read-only sample dataset",
     "get_events": "Read-only sample dataset",
@@ -13,6 +17,7 @@ READ_ONLY_REASONS = {
     "validate_garden_layout": "Read-only garden-layout validation",
     "load_skill": "Read-only skill instructions",
     "plan_garden": "Read-only garden-planning delegation",
+    **MCP_READ_REASONS,
 }
 ALLOWED_READ_TOOLS = set(READ_ONLY_REASONS)
 APPROVAL_REQUIRED = {"create_calendar_event", "send_email"}

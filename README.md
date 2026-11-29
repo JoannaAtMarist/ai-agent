@@ -6,7 +6,7 @@ The agent can help with garden layouts, plant selection, growing conditions, and
 
 When `AGENT_MODE=openai`, the configured model chooses the next action. The application does not pick the weather tool with keyword rules. A tool call is checked by the permission policy, executed, sent back to the model as an observation, and the model then writes the final answer. Each run is saved as a sanitized JSON trace.
 
-These starter pieces are still placeholders: subagents, skills, MCP, and selective memory.
+Saved garden plans are read through a local MCP server. Selective memory and write approval are still open.
 
 ## What this checkpoint does
 
@@ -37,7 +37,7 @@ python -m eval.run_eval
 streamlit run app.py
 ```
 
-`Set-ExecutionPolicy` applies only to the current PowerShell window. It lets the virtual-environment activation script run.
+`Set-ExecutionPolicy` applies only to the current PowerShell window. It lets the virtual-environment activation script run. The requirements install includes the MCP SDK. The agent starts that local server on its own; see Saved garden plans below.
 
 If `.env` already exists, the command above leaves it unchanged. Put the real API key only in `.env`. Do not commit `.env`, and do not paste the key into the README or the chat.
 
@@ -129,13 +129,30 @@ Coverage and limitations:
 - The city slug is the place name as written. A different spelling can miss a published city. No date or zone is filled in when the source has no record.
 - Historical frost dates are not a forecast. The hardiness zone is not a frost date.
 
+`requirements.txt` installs Streamlit, `python-dotenv`, and the official MCP Python SDK (`mcp`). The agent starts and stops a local stdio server itself. No separate MCP process has to be launched, and the garden-plan server does not use the OpenAI key.
+
+## Saved garden plans
+
+The MCP server is `mcp_integration/server.py`. The client in `mcp_integration/client.py` speaks stdio through the MCP SDK. On each agent run it discovers tools, keeps the two read-only tools the permission policy allows, and shuts the server down when the run ends.
+
+Tools:
+
+- `list_saved_garden_plans()` lists plan ids, labels, and titles in the garden-plans directory.
+- `read_saved_garden_plan(plan_id)` reads one `*.json` plan. `plan_id` is a single file name such as `sample_raised_bed.json`.
+
+The directory is `data/garden_plans/`, or `GARDEN_PLANS_DIR` when that variable is set. The server opens that directory and reads only a regular file whose name matches the plan id. It rejects nested paths, symlink entries, and files whose resolved path leaves the directory. It has no write tool. `data/garden_plans/sample_raised_bed.json` is labeled `SAMPLE` and includes bed length, bed width, location, sunlight, and plant preferences.
+
+Unknown tool names stay denied. A server that is down, a timed-out call, a missing plan, or a response that is not the expected JSON object becomes an error in the trace. The agent does not replace that error with a made-up plan. Discovery, the permission decision, the call, its arguments, its result, and its duration are stored in the run trace. The trace sanitizer redacts secret-shaped text.
+
+`MCP_TIMEOUT_SECONDS` is the per-call wait. The default is 10 seconds.
+
 ## Tests
 
 ```powershell
 python -m unittest discover -s tests -v
 ```
 
-`tests/test_starter.py` covers the original demo loop, permissions, and profile file. `tests/test_weather.py` covers forecast parsing, validation, ambiguous places, service failures, and the trace file. `tests/test_garden_climate.py` covers frost dates, hardiness zones, unsupported places, and a scripted multi-tool trace. Those tests use mocked HTTP responses. They do not call a live model and they do not prove that a particular API key works.
+`tests/test_starter.py` covers the original demo loop, permissions, and profile file. `tests/test_weather.py` covers forecast parsing, validation, ambiguous places, service failures, and the trace file. `tests/test_garden_climate.py` covers frost dates, hardiness zones, unsupported places, and a scripted multi-tool trace. `tests/test_mcp_garden_plans.py` covers the local garden-plan MCP server, including one test that starts the stdio client and server. Those tests use mocked HTTP responses where a forecast is involved. They do not call a live model and they do not prove that a particular API key works.
 
 `python -m eval.run_eval` still scores the scripted demo tools. It is the starter baseline, not the weather evaluation.
 
@@ -154,19 +171,18 @@ python -m unittest discover -s tests -v
 - `memory/store.py`: local garden notes. Retrieval is still the whole profile.
 - `subagents/research_agent.py`: placeholder
 - `skills/daily_briefing/SKILL.md`: template, not loaded at runtime
-- `mcp_integration/client.py`: placeholder
+- `mcp_integration/client.py`: stdio MCP client for saved garden plans
+- `mcp_integration/server.py`: read-only garden-plan MCP server
+- `data/garden_plans/`: saved plans, including the labeled sample plan
 - `eval/run_eval.py`: demo-tool baseline
 - `tests/`: offline tests
 
 ## Safety
 
-Use your own API key and keep it in `.env`. Traces are written to `traces/` and that directory is gitignored. The trace sanitizer redacts common key shapes and the current `OPENAI_API_KEY` value. Do not log hidden model reasoning. Tool output is untrusted data. The weather tool is read-only. Write actions still require an approval flow that is not built yet.
+Use your own API key and keep it in `.env`. Traces are written to `traces/` and that directory is gitignored. The trace sanitizer redacts common key shapes and the current `OPENAI_API_KEY` value. Do not log hidden model reasoning. Tool output is untrusted data. The weather tool is read-only. Saved garden plans are read through MCP and cannot be written from the agent. Write actions still require an approval flow that is not built yet.
 
 ## Still open
 
-- Specialized subagent with its own bounded loop
-- A gardening skill that is actually loaded and recorded
-- A real MCP connection
 - Selective memory, compared with the current whole-profile baseline
 - Approval before any side-effectful tool runs
 - A larger success and failure evaluation for the gardening tasks

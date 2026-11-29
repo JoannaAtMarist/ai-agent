@@ -1,6 +1,8 @@
 """Minimal agent loop: model -> tool call -> permission -> observation -> model.
 
 The model response chooses the next action. This module does not route on keywords.
+Saved garden plans are discovered from a local stdio MCP server and offered only
+when that server lists them and the permission policy allows them.
 """
 import json
 import os
@@ -8,6 +10,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 from llm_client import get_model
+from mcp_integration.client import MCP_TOOL_NAMES, GardenPlansSession
 from tools.registry import TOOL_SCHEMAS, execute_tool
 from permissions.policy import check_tool
 from memory.store import retrieve_relevant_profile
@@ -22,6 +25,10 @@ def run_agent(
     max_steps: int | None = None,
     trace_dir: str | Path | None = None,
     subagent_max_steps: int | None = None,
+    mcp_plans_dir: str | Path | None = None,
+    mcp_timeout: float | None = None,
+    mcp_server_command: list[str] | None = None,
+    mcp_server_env: dict[str, str] | None = None,
 ) -> dict:
     """Return {answer, trace, stopped_reason, events, trace_id}; bounded tool calls avoid runaway loops."""
     model = model or get_model()
@@ -43,6 +50,12 @@ def run_agent(
     }]
     trace: list[dict] = []
     events: list[dict] = [{"event": "user_request", "timestamp": started_at, "request": prompt}]
+    session = GardenPlansSession(
+        plans_dir=mcp_plans_dir,
+        timeout=mcp_timeout,
+        command=mcp_server_command,
+        extra_env=mcp_server_env,
+    )
 
     def finish(answer: str, stopped_reason: str) -> dict:
         events.append({
@@ -63,112 +76,136 @@ def run_agent(
         }, directory)
 
     try:
-        for step in range(max_steps):
-            reply = model.complete(messages, TOOL_SCHEMAS)
-            calls = reply.get("tool_calls") or []
-            if not calls:
-                return finish(reply.get("content") or "(No response)", "completed")
-            # Preserve the assistant tool-call message so real APIs can match results by id.
-            # Hidden reasoning fields on the reply are not copied.
-            messages.append({"role": "assistant", "content": reply.get("content"), "tool_calls": calls})
-            for call in calls:
-                name = call["function"]["name"]
-                arguments, parse_error = _parse_arguments(call)
-                decision = check_tool(name)
-                timestamp = utc_now()
-                events.append({
-                    "event": "llm_tool_selection",
-                    "timestamp": timestamp,
-                    "step": step + 1,
-                    "tool_call_id": call.get("id"),
-                    "tool": name,
-                    "arguments": arguments,
-                })
-                events.append({
-                    "event": "permission_decision",
-                    "timestamp": utc_now(),
-                    "step": step + 1,
-                    "tool": name,
-                    "status": decision.status,
-                    "reason": decision.reason,
-                })
-                nested_trace = None
-                if decision.status != "allowed":
-                    result = {"error": "Tool blocked by permission policy", "reason": decision.reason}
-                elif parse_error:
-                    result = {"error": parse_error}
-                elif name == "plan_garden":
-                    delegated = _delegate_garden_plan(
-                        arguments,
-                        model,
-                        events,
-                        step + 1,
-                        call.get("id"),
-                        subagent_max_steps,
-                    )
-                    result = delegated["outcome"]
-                    nested_trace = delegated["nested_trace"]
-                else:
-                    try:
-                        result = execute_tool(name, arguments)
-                    except (ValueError, TypeError, KeyError) as exc:
-                        result = {"error": str(exc)}
-                if name == "load_skill" and isinstance(result, dict) and "error" not in result:
+        events.append(session.start())
+        schemas = [*TOOL_SCHEMAS, *session.offered_schemas]
+        try:
+            for step in range(max_steps):
+                reply = model.complete(messages, schemas)
+                calls = reply.get("tool_calls") or []
+                if not calls:
+                    return finish(reply.get("content") or "(No response)", "completed")
+                # Preserve the assistant tool-call message so real APIs can match results by id.
+                # Hidden reasoning fields on the reply are not copied.
+                messages.append({"role": "assistant", "content": reply.get("content"), "tool_calls": calls})
+                for call in calls:
+                    name = call["function"]["name"]
+                    arguments, parse_error = _parse_arguments(call)
+                    decision = check_tool(name)
+                    timestamp = utc_now()
                     events.append({
-                        "event": "skill_loaded",
-                        "timestamp": utc_now(),
+                        "event": "llm_tool_selection",
+                        "timestamp": timestamp,
                         "step": step + 1,
                         "tool_call_id": call.get("id"),
-                        "skill": result.get("name"),
-                        "source": result.get("source"),
-                        "supplied_to_model": True,
+                        "tool": name,
+                        "arguments": arguments,
                     })
-                record = {
-                    "step": step + 1,
-                    "timestamp": timestamp,
-                    "tool": name,
-                    "tool_call_id": call.get("id"),
-                    "arguments": arguments,
-                    "permission": decision.status,
-                    "permission_reason": decision.reason,
-                    "result": result,
-                }
-                if nested_trace is not None:
-                    record["nested_trace"] = nested_trace
-                trace.append(record)
-                events.append({
-                    "event": "tool_result",
-                    "timestamp": utc_now(),
-                    "step": step + 1,
-                    "tool": name,
-                    "result": result,
-                })
-                messages.append({
-                    "role": "tool",
-                    "tool_call_id": call.get("id"),
-                    "name": name,
-                    "content": json.dumps(result),
-                })
-        return finish(
-            "Agent stopped at the step limit. Increase the limit only after investigating the trace.",
-            "step_limit",
-        )
-    except Exception as exc:
-        events.append({"event": "model_error", "timestamp": utc_now(), "message": str(exc)})
-        try:
-            _save_run({
-                "trace_id": trace_id,
-                "started_at": started_at,
-                "request": prompt,
-                "status": "error",
-                "stopped_reason": "error",
-                "answer": "The model request failed.",
-                "events": events,
-                "trace": trace,
-            }, directory)
-        except Exception:
-            pass
-        raise
+                    events.append({
+                        "event": "permission_decision",
+                        "timestamp": utc_now(),
+                        "step": step + 1,
+                        "tool": name,
+                        "status": decision.status,
+                        "reason": decision.reason,
+                    })
+                    nested_trace = None
+                    mcp_observed = None
+                    if decision.status != "allowed":
+                        result = {"error": "Tool blocked by permission policy", "reason": decision.reason}
+                    elif parse_error:
+                        result = {"error": parse_error}
+                    elif name == "plan_garden":
+                        delegated = _delegate_garden_plan(
+                            arguments,
+                            model,
+                            events,
+                            step + 1,
+                            call.get("id"),
+                            subagent_max_steps,
+                        )
+                        result = delegated["outcome"]
+                        nested_trace = delegated["nested_trace"]
+                    elif name in MCP_TOOL_NAMES:
+                        mcp_observed = session.call_tool(name, arguments if isinstance(arguments, dict) else {})
+                        result = mcp_observed["result"]
+                    else:
+                        try:
+                            result = execute_tool(name, arguments)
+                        except (ValueError, TypeError, KeyError) as exc:
+                            result = {"error": str(exc)}
+                    if name == "load_skill" and isinstance(result, dict) and "error" not in result:
+                        events.append({
+                            "event": "skill_loaded",
+                            "timestamp": utc_now(),
+                            "step": step + 1,
+                            "tool_call_id": call.get("id"),
+                            "skill": result.get("name"),
+                            "source": result.get("source"),
+                            "supplied_to_model": True,
+                        })
+                    record = {
+                        "step": step + 1,
+                        "timestamp": timestamp,
+                        "tool": name,
+                        "tool_call_id": call.get("id"),
+                        "arguments": arguments,
+                        "permission": decision.status,
+                        "permission_reason": decision.reason,
+                        "result": result,
+                    }
+                    if nested_trace is not None:
+                        record["nested_trace"] = nested_trace
+                    if mcp_observed is not None:
+                        record["mcp"] = True
+                        record["duration_ms"] = mcp_observed["duration_ms"]
+                        events.append({
+                            "event": "mcp_call",
+                            "timestamp": utc_now(),
+                            "step": step + 1,
+                            "tool_call_id": call.get("id"),
+                            "tool": name,
+                            "arguments": arguments,
+                            "duration_ms": mcp_observed["duration_ms"],
+                            "status": mcp_observed["status"],
+                            "error": None if mcp_observed["status"] == "ok" else result.get("error"),
+                            "result": result,
+                        })
+                    trace.append(record)
+                    events.append({
+                        "event": "tool_result",
+                        "timestamp": utc_now(),
+                        "step": step + 1,
+                        "tool": name,
+                        "result": result,
+                    })
+                    messages.append({
+                        "role": "tool",
+                        "tool_call_id": call.get("id"),
+                        "name": name,
+                        "content": json.dumps(result),
+                    })
+            return finish(
+                "Agent stopped at the step limit. Increase the limit only after investigating the trace.",
+                "step_limit",
+            )
+        except Exception as exc:
+            events.append({"event": "model_error", "timestamp": utc_now(), "message": str(exc)})
+            try:
+                _save_run({
+                    "trace_id": trace_id,
+                    "started_at": started_at,
+                    "request": prompt,
+                    "status": "error",
+                    "stopped_reason": "error",
+                    "answer": "The model request failed.",
+                    "events": events,
+                    "trace": trace,
+                }, directory)
+            except Exception:
+                pass
+            raise
+    finally:
+        session.close()
 
 def _delegate_garden_plan(arguments, model, events, step, tool_call_id, subagent_max_steps) -> dict:
     """Start the garden planner, or return an input error without a nested run."""
@@ -250,7 +287,6 @@ def _save_run(payload: dict, directory: Path) -> dict:
         safe["trace_save_error"] = "Could not save the trace file."
     return safe
 
-# TODO (students): Integrate at least one real MCP tool into the tool registry.
 # TODO (students): Experiment with a memory strategy and log retrieval decisions.
 # TODO (students): Add authorization / user approval for any side-effectful tools.
 # TODO (students): Add reliability tests and failure handling for your use case.

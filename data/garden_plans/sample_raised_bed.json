@@ -1,0 +1,13 @@
+{
+  "label": "SAMPLE",
+  "sample": true,
+  "title": "Sample raised bed",
+  "description": "SAMPLE garden plan shipped with this project. It is not a record of a live garden.",
+  "location": "Poughkeepsie, NY",
+  "bed": {
+    "length": "8 ft",
+    "width": "4 ft"
+  },
+  "sunlight": "full_sun",
+  "plant_preferences": ["carrot", "onion", "lettuce"]
+}
