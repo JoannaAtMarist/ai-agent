@@ -41,6 +41,32 @@ def write_trace(payload: dict, directory: str | Path) -> Path:
     return path
 
 
+def append_event(directory: str | Path, trace_id: str, event: dict) -> Path:
+    """Append one sanitized event to an existing trace, or start a trace for it."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", str(trace_id)):
+        raise ValueError("Invalid trace id")
+    folder = Path(directory)
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{trace_id}.json"
+    payload: dict
+    if path.is_file():
+        try:
+            loaded = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError, ValueError):
+            loaded = {"trace_id": trace_id, "events": []}
+        payload = loaded if isinstance(loaded, dict) else {"trace_id": trace_id, "events": []}
+    else:
+        payload = {"trace_id": trace_id, "events": []}
+    events = payload.get("events")
+    if not isinstance(events, list):
+        events = []
+    events.append(event)
+    payload["events"] = events
+    payload["trace_id"] = trace_id
+    payload["finished_at"] = utc_now()
+    return write_trace(sanitize(payload), folder)
+
+
 def _sanitize(value: Any, secret: str) -> Any:
     if isinstance(value, str):
         return _scrub(value, secret)

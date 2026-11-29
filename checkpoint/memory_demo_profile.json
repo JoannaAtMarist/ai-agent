@@ -1,0 +1,14 @@
+{
+  "location": "Poughkeepsie, NY",
+  "bed_length": "8 ft",
+  "bed_width": "4 ft",
+  "sunlight": "full_sun",
+  "preferred_plants": [
+    "lettuce",
+    "basil"
+  ],
+  "preferences": [
+    "organic methods"
+  ],
+  "interests": []
+}

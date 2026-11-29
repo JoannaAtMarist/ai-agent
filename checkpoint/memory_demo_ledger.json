@@ -1,0 +1,9 @@
+{
+  "grants": {
+    "01afdb6f-bf59-40d4-a9c9-adeb399be65f": {
+      "proposal_id": "b0aad574a37bd29a671288bfbd4fc139455ae2c827bef950b35cfc7c1c548179",
+      "tool": "save_garden_memory",
+      "status": "consumed"
+    }
+  }
+}

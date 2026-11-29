@@ -325,6 +325,86 @@ TOOL_SCHEMAS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "recall_garden_memory",
+            "description": (
+                "Read stored garden notes that match a query. "
+                "The result is remembered information only. It is not the current message, "
+                "not a sample garden-plan file, and not a model assumption. "
+                "A query about frost or location does not return unrelated notes."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "What to look up, such as 'frost and location' or 'remembered garden notes'.",
+                    },
+                },
+                "required": ["query"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "save_garden_memory",
+            "description": (
+                "Propose saving garden notes the user explicitly asked to remember or update. "
+                "This does not write anything. The application asks the user to approve this exact change. "
+                "You cannot approve it. Do not call it for a temporary detail in the current question."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "location": {"type": "string"},
+                    "bed_length": {"type": "string", "description": "Bed length, such as '8 ft'."},
+                    "bed_width": {"type": "string", "description": "Bed width, such as '4 ft'."},
+                    "sunlight": {"type": "string"},
+                    "preferred_plants": {"type": "array", "items": {"type": "string"}},
+                    "preferences": {"type": "array", "items": {"type": "string"}},
+                    "interests": {"type": "array", "items": {"type": "string"}},
+                },
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "forget_garden_memory",
+            "description": (
+                "Propose deleting stored garden notes the user explicitly asked to forget. "
+                "This does not delete anything. The application asks the user to approve this exact deletion. "
+                "You cannot approve it."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "fields": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "location",
+                                "bed_length",
+                                "bed_width",
+                                "sunlight",
+                                "preferred_plants",
+                                "preferences",
+                                "interests",
+                            ],
+                        },
+                    },
+                },
+                "required": ["fields"],
+                "additionalProperties": False,
+            },
+        },
+    },
 ]
 
 SAMPLE_ASSIGNMENTS = [
@@ -381,5 +461,11 @@ def execute_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         return {
             "error": "delegation_required",
             "message": "plan_garden runs inside the agent loop so the garden planner can call the model.",
+        }
+    if name in {"recall_garden_memory", "save_garden_memory", "forget_garden_memory"}:
+        return {
+            "error": "handled_by_agent",
+            "message": "Memory tools run inside the agent loop. A save or deletion still needs application approval.",
+            "executed": False,
         }
     raise ValueError(f"Unknown tool: {name}")

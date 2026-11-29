@@ -221,3 +221,7 @@ __marimo__/
 
 # Saved agent traces. Sanitized of API keys, but they can contain user questions.
 traces/
+
+# Local garden notes and one-time approval grants.
+data/profile.json
+data/approval_ledger.json

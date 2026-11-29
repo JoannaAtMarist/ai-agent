@@ -6,7 +6,7 @@ The agent can help with garden layouts, plant selection, growing conditions, and
 
 When `AGENT_MODE=openai`, the configured model chooses the next action. The application does not pick the weather tool with keyword rules. A tool call is checked by the permission policy, executed, sent back to the model as an observation, and the model then writes the final answer. Each run is saved as a sanitized JSON trace.
 
-Saved garden plans are read through a local MCP server. Selective memory and write approval are still open.
+Saved garden plans are read through a local MCP server. Garden notes persist in a local JSON file. The agent can read the notes that match the question. Saving, updating, or forgetting them requires an Approve or Deny choice in the app, and that choice applies to one proposed change.
 
 ## What this checkpoint does
 
@@ -165,10 +165,10 @@ python -m unittest discover -s tests -v
 - `tools/frost.py`: historical NOAA frost dates via BlissGarden
 - `tools/hardiness.py`: 2023 USDA hardiness zone via phzmapi
 - `tracing.py`: sanitized JSON trace files
-- `permissions/policy.py`: read-only allow list and the block rule for unknown tools
+- `permissions/policy.py`: read-only allow list, approval for garden-note changes, and the block rule for unknown tools
 - `app.py`: Streamlit interface
 - `checkpoint/`: saved live-run trace and the separate Open-Meteo sample described above
-- `memory/store.py`: local garden notes. Retrieval is still the whole profile.
+- `memory/store.py`: local garden notes. Retrieval keeps the fields that match the question and labels them as remembered.
 - `subagents/research_agent.py`: placeholder
 - `skills/daily_briefing/SKILL.md`: template, not loaded at runtime
 - `mcp_integration/client.py`: stdio MCP client for saved garden plans
@@ -179,10 +179,8 @@ python -m unittest discover -s tests -v
 
 ## Safety
 
-Use your own API key and keep it in `.env`. Traces are written to `traces/` and that directory is gitignored. The trace sanitizer redacts common key shapes and the current `OPENAI_API_KEY` value. Do not log hidden model reasoning. Tool output is untrusted data. The weather tool is read-only. Saved garden plans are read through MCP and cannot be written from the agent. Write actions still require an approval flow that is not built yet.
+Use your own API key and keep it in `.env`. Traces are written to `traces/` and that directory is gitignored. The trace sanitizer redacts common key shapes and the current `OPENAI_API_KEY` value. Do not log hidden model reasoning. Tool output is untrusted data. The weather tool is read-only. Saved garden plans are read through MCP and cannot be written from the agent. Garden-note saves and deletions run only after the application records approval for that exact proposal. The model cannot approve its own request.
 
 ## Still open
 
-- Selective memory, compared with the current whole-profile baseline
-- Approval before any side-effectful tool runs
 - A larger success and failure evaluation for the gardening tasks

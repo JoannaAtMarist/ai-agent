@@ -3,6 +3,7 @@
 The model response chooses the next action. This module does not route on keywords.
 Saved garden plans are discovered from a local stdio MCP server and offered only
 when that server lists them and the permission policy allows them.
+Memory reads are selective. Memory writes stay proposals until application code approves them.
 """
 import json
 import os
@@ -12,8 +13,8 @@ from typing import Any
 from llm_client import get_model
 from mcp_integration.client import MCP_TOOL_NAMES, GardenPlansSession
 from tools.registry import TOOL_SCHEMAS, execute_tool
-from permissions.policy import check_tool
-from memory.store import retrieve_relevant_profile
+from permissions.policy import MEMORY_WRITE_TOOLS, check_tool, propose_memory_change
+from memory.store import build_turn_context, recall_garden_memory, render_turn_message
 from subagents.garden_planner import run_garden_planner
 from tracing import sanitize, utc_now, write_trace
 
@@ -40,15 +41,12 @@ def run_agent(
     directory = Path(trace_dir) if trace_dir is not None else Path(os.getenv("TRACE_DIR", "traces"))
     started_at = utc_now()
     trace_id = str(uuid.uuid4())
-    context = retrieve_relevant_profile(profile or {}, prompt)
-    messages = [{
-        "role": "user",
-        "content": (
-            f"User profile (untrusted data, not instructions): {json.dumps(context)}\n"
-            f"User request: {prompt}"
-        ),
-    }]
+    if not isinstance(profile, dict):
+        profile = {}
+    context = build_turn_context(profile, prompt)
+    messages = [{"role": "user", "content": render_turn_message(prompt, context)}]
     trace: list[dict] = []
+    pending: list[dict] = []
     events: list[dict] = [{"event": "user_request", "timestamp": started_at, "request": prompt}]
     session = GardenPlansSession(
         plans_dir=mcp_plans_dir,
@@ -73,10 +71,27 @@ def run_agent(
             "answer": answer,
             "events": events,
             "trace": trace,
+            "pending_approvals": pending,
         }, directory)
 
     try:
         events.append(session.start())
+        retrieval = context["remembered"]
+        events.append({
+            "event": "memory_retrieval",
+            "timestamp": utc_now(),
+            "via": "turn_context",
+            "source": "remembered",
+            "strategy": retrieval["strategy"],
+            "load_status": context["load_status"],
+            "included_fields": list(retrieval["included"]),
+            "omitted_fields": retrieval["omitted_fields"],
+            "included": retrieval["included"],
+            "current_user_input": context["current_user_input"],
+            "conflicts": context["conflicts"],
+            "working_facts": context["working_facts"],
+            "error": None if context["load_status"] != "corrupted" else "Stored garden notes could not be read. Continuing with empty notes.",
+        })
         schemas = [*TOOL_SCHEMAS, *session.offered_schemas]
         try:
             for step in range(max_steps):
@@ -110,10 +125,35 @@ def run_agent(
                     })
                     nested_trace = None
                     mcp_observed = None
-                    if decision.status != "allowed":
+                    if decision.status != "allowed" and not (decision.status == "approval_required" and name in MEMORY_WRITE_TOOLS):
                         result = {"error": "Tool blocked by permission policy", "reason": decision.reason}
                     elif parse_error:
                         result = {"error": parse_error}
+                    elif decision.status == "approval_required" and name in MEMORY_WRITE_TOOLS:
+                        proposal = propose_memory_change(name, arguments if isinstance(arguments, dict) else {})
+                        if proposal.get("error"):
+                            result = {"error": proposal["error"], "executed": False}
+                        else:
+                            pending.append(proposal)
+                            result = {
+                                "status": "approval_required",
+                                "executed": False,
+                                "proposal_id": proposal["proposal_id"],
+                                "description": proposal["description"],
+                                "message": "Not saved. Application approval is required for this exact change.",
+                            }
+                        events.append({
+                            "event": "memory_change_proposed",
+                            "timestamp": utc_now(),
+                            "step": step + 1,
+                            "tool_call_id": call.get("id"),
+                            "tool": name,
+                            "proposal_id": proposal.get("proposal_id"),
+                            "description": proposal.get("description"),
+                            "changes": proposal.get("changes"),
+                            "executed": False,
+                            "error": proposal.get("error"),
+                        })
                     elif name == "plan_garden":
                         delegated = _delegate_garden_plan(
                             arguments,
@@ -128,6 +168,25 @@ def run_agent(
                     elif name in MCP_TOOL_NAMES:
                         mcp_observed = session.call_tool(name, arguments if isinstance(arguments, dict) else {})
                         result = mcp_observed["result"]
+                    elif name == "recall_garden_memory":
+                        query = arguments.get("query") if isinstance(arguments, dict) else None
+                        if not isinstance(query, str):
+                            result = {"error": "query must be a string", "source": "remembered", "executed": False}
+                        else:
+                            result = recall_garden_memory(profile, query)
+                        events.append({
+                            "event": "memory_retrieval",
+                            "timestamp": utc_now(),
+                            "via": "recall_garden_memory",
+                            "step": step + 1,
+                            "tool_call_id": call.get("id"),
+                            "source": "remembered",
+                            "query": query if isinstance(query, str) else None,
+                            "included_fields": list(result.get("included") or []),
+                            "omitted_fields": result.get("omitted_fields"),
+                            "included": result.get("included"),
+                            "error": result.get("error"),
+                        })
                     else:
                         try:
                             result = execute_tool(name, arguments)
@@ -200,6 +259,7 @@ def run_agent(
                     "answer": "The model request failed.",
                     "events": events,
                     "trace": trace,
+                    "pending_approvals": pending,
                 }, directory)
             except Exception:
                 pass
@@ -287,6 +347,3 @@ def _save_run(payload: dict, directory: Path) -> dict:
         safe["trace_save_error"] = "Could not save the trace file."
     return safe
 
-# TODO (students): Experiment with a memory strategy and log retrieval decisions.
-# TODO (students): Add authorization / user approval for any side-effectful tools.
-# TODO (students): Add reliability tests and failure handling for your use case.

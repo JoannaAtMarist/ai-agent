@@ -1,0 +1,115 @@
+{
+  "trace_id": "8e22cef1-3b39-4d46-8679-14fb7efa435b",
+  "started_at": "2026-11-29T03:12:45.930921+00:00",
+  "request": "What do you remember about my garden notes? Use the stored notes only.",
+  "status": "completed",
+  "stopped_reason": "completed",
+  "answer": "You have shared the following garden notes with me:\n\n- Location: Poughkeepsie, NY\n- Bed size: 8 ft length by 4 ft width\n- Sunlight: Full sun\n- Preferred plants: Lettuce and basil\n- Gardening preference: Organic methods\n\nThese are the details I recall from your stored garden notes. Let me know if you want to do anything specific with this information!",
+  "events": [
+    {
+      "event": "user_request",
+      "timestamp": "2026-11-29T03:12:45.930921+00:00",
+      "request": "What do you remember about my garden notes? Use the stored notes only."
+    },
+    {
+      "event": "mcp_discovery",
+      "transport": "stdio",
+      "server": "mcp_integration.server",
+      "plans_dir": "data/garden_plans",
+      "status": "ok",
+      "tools": [
+        {
+          "name": "list_saved_garden_plans",
+          "description": "List saved garden plans in the garden-plans directory.\n\n    Returns plan ids, labels, and titles. Does not return plan bodies, does not\n    read any other directory, and does not invent a plan when the directory is empty\n    or unavailable.",
+          "permission": "allowed",
+          "permission_reason": "Read-only MCP listing of saved garden plans",
+          "offered_to_model": true
+        },
+        {
+          "name": "read_saved_garden_plan",
+          "description": "Read one saved garden plan by its file id, such as sample_raised_bed.json.\n\n    The id is a single file name from list_saved_garden_plans. Nested paths and\n    symlinks are rejected. A missing or unreadable plan is an error. This tool\n    d...",
+          "permission": "allowed",
+          "permission_reason": "Read-only MCP read of one saved garden plan",
+          "offered_to_model": true
+        }
+      ],
+      "error": null,
+      "timestamp": "2026-11-29T03:12:45.931590+00:00",
+      "duration_ms": 570.8
+    },
+    {
+      "event": "memory_retrieval",
+      "timestamp": "2026-11-29T03:12:46.502387+00:00",
+      "via": "turn_context",
+      "source": "remembered",
+      "strategy": "keyword",
+      "load_status": "ok",
+      "included_fields": [
+        "location",
+        "bed_length",
+        "bed_width",
+        "sunlight",
+        "preferred_plants",
+        "preferences"
+      ],
+      "omitted_fields": [],
+      "included": {
+        "location": "Poughkeepsie, NY",
+        "bed_length": "8 ft",
+        "bed_width": "4 ft",
+        "sunlight": "full_sun",
+        "preferred_plants": [
+          "lettuce",
+          "basil"
+        ],
+        "preferences": [
+          "organic methods"
+        ]
+      },
+      "current_user_input": {},
+      "conflicts": [],
+      "working_facts": {
+        "location": {
+          "value": "Poughkeepsie, NY",
+          "source": "remembered"
+        },
+        "bed_length": {
+          "value": "8 ft",
+          "source": "remembered"
+        },
+        "bed_width": {
+          "value": "4 ft",
+          "source": "remembered"
+        },
+        "sunlight": {
+          "value": "full_sun",
+          "source": "remembered"
+        },
+        "preferred_plants": {
+          "value": [
+            "lettuce",
+            "basil"
+          ],
+          "source": "remembered"
+        },
+        "preferences": {
+          "value": [
+            "organic methods"
+          ],
+          "source": "remembered"
+        }
+      },
+      "error": null
+    },
+    {
+      "event": "final_response",
+      "timestamp": "2026-11-29T03:12:48.617505+00:00",
+      "status": "completed",
+      "answer": "You have shared the following garden notes with me:\n\n- Location: Poughkeepsie, NY\n- Bed size: 8 ft length by 4 ft width\n- Sunlight: Full sun\n- Preferred plants: Lettuce and basil\n- Gardening preference: Organic methods\n\nThese are the details I recall from your stored garden notes. Let me know if you want to do anything specific with this information!"
+    }
+  ],
+  "trace": [],
+  "pending_approvals": [],
+  "finished_at": "2026-11-29T03:12:48.617517+00:00",
+  "trace_path": "traces/8e22cef1-3b39-4d46-8679-14fb7efa435b.json"
+}

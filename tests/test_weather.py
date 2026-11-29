@@ -395,17 +395,18 @@ class AgentTraceTests(unittest.TestCase):
         self.assertEqual([event["event"] for event in saved["events"]], [
             "user_request",
             "mcp_discovery",
+            "memory_retrieval",
             "llm_tool_selection",
             "permission_decision",
             "tool_result",
             "final_response",
         ])
         self.assertEqual(saved["request"], FROST_PROMPT)
-        self.assertEqual(saved["events"][2]["tool"], "get_weather_forecast")
-        self.assertEqual(saved["events"][2]["arguments"], {"location": "Poughkeepsie, NY", "days": 3})
-        self.assertEqual(saved["events"][3]["status"], "allowed")
-        self.assertEqual(saved["events"][4]["result"]["daily"][0]["temperature_min_f"], 27.1)
-        self.assertIn("open-meteo.com", saved["events"][4]["result"]["source_urls"]["forecast"])
+        self.assertEqual(saved["events"][3]["tool"], "get_weather_forecast")
+        self.assertEqual(saved["events"][3]["arguments"], {"location": "Poughkeepsie, NY", "days": 3})
+        self.assertEqual(saved["events"][4]["status"], "allowed")
+        self.assertEqual(saved["events"][5]["result"]["daily"][0]["temperature_min_f"], 27.1)
+        self.assertIn("open-meteo.com", saved["events"][5]["result"]["source_urls"]["forecast"])
         self.assertEqual(saved["status"], "completed")
         self.assertIn("27.1", saved["answer"])
         self.assertNotIn("HIDDEN-REASONING-SENTINEL", json.dumps(saved))

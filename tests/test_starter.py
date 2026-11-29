@@ -23,8 +23,9 @@ class StarterTests(unittest.TestCase):
         self.assertTrue(result["trace_id"])
         self.assertEqual(result["events"][0]["event"], "user_request")
         self.assertEqual(result["events"][1]["event"], "mcp_discovery")
-        self.assertEqual(result["events"][2]["event"], "llm_tool_selection")
-        self.assertEqual(result["events"][2]["tool"], "get_assignments")
+        self.assertEqual(result["events"][2]["event"], "memory_retrieval")
+        self.assertEqual(result["events"][3]["event"], "llm_tool_selection")
+        self.assertEqual(result["events"][3]["tool"], "get_assignments")
         self.assertEqual(result["events"][-1]["event"], "final_response")
         self.assertTrue(Path(result["trace_path"]).is_file())
 
