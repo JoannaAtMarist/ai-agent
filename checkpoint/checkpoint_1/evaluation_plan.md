@@ -2,7 +2,7 @@
 
 Six prompts for the gardening agent. "Tested" means an offline test in `tests/` passed, or a live run met the pass rule. `python3 -m unittest discover -s tests -v` was run again after the successful frost call: 28 tests, OK.
 
-The frost prompt now has a completed live trace in `checkpoint/execution_trace.json`. The other five prompts have not been sent to the live model.
+The frost prompt now has a completed live trace in `checkpoint/checkpoint_1/execution_trace.json`. The other five prompts have not been sent to the live model.
 
 ## 1. Normal multi-step gardening request
 

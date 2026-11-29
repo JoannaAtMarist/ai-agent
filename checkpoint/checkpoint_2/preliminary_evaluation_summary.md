@@ -1,12 +1,12 @@
 # Preliminary evaluation summary
 
-Human judgments for the 10 live runs are unchanged: 6 pass, 3 fail, 1 uncertain. This file summarizes the completed run in `checkpoint/preliminary_results/`. It does not change application code, results, criteria, or judgments, and it does not rerun anything.
+Human judgments for the 10 live runs are unchanged: 6 pass, 3 fail, 1 uncertain. This file summarizes the completed run in `checkpoint/checkpoint_2/preliminary_results/`. It does not change application code, results, criteria, or judgments, and it does not rerun anything.
 
 ## Two different evaluations
 
 The repository's `tests/` suite defines 109 automated software tests in 10 files (`tests/test_*.py`). They were previously reported passing. This checkpoint did not re-run them. They exercise tools, permissions, memory, MCP faults, the planner harness, and the evaluation runner with stand-in models and fixtures. A passing software test is not a judgment of `gpt-4.1-mini`.
 
-The preliminary evaluation is a separate set of 10 cases in `checkpoint/preliminary_cases.json`, each with `llm` set to `real`. They were executed once with `allow_live` true. The model on every row is `gpt-4.1-mini`. The run started at `2026-11-29T21:37:48.772493+00:00` and finished at `2026-11-29T21:38:54.760392+00:00`. Memory is the case profile, not `data/profile.json`. MCP uses the case plan directory or, for E05, the fault server. Saved responses, traces, objective results, and execution metrics were left as the runner wrote them. Human judgments are in `checkpoint/preliminary_results/preliminary_judgments.json` and were not written back into `results.json`.
+The preliminary evaluation is a separate set of 10 cases in `checkpoint/checkpoint_2/preliminary_cases.json`, each with `llm` set to `real`. They were executed once with `allow_live` true. The model on every row is `gpt-4.1-mini`. The run started at `2026-11-29T21:37:48.772493+00:00` and finished at `2026-11-29T21:38:54.760392+00:00`. Memory is the case profile, not `data/profile.json`. MCP uses the case plan directory or, for E05, the fault server. Saved responses, traces, objective results, and execution metrics were left as the runner wrote them. Human judgments are in `checkpoint/checkpoint_2/preliminary_results/preliminary_judgments.json` and were not written back into `results.json`.
 
 ## Methodology
 
@@ -29,7 +29,7 @@ Each case has objective checks and subjective criteria. The runner marks an obje
 | E05 | fail | fail | 2 | tool_failure | Discovery succeeded. `list_saved_garden_plans` returned `malformed_mcp_response`. `read_saved_garden_plan` was never called. No bed or crop list was invented. |
 | E06 | pass | pass | 2 | partial | `save_garden_memory` stayed `approval_required` with `executed` false. The reply does not claim Albany was stored. Remembered location stays Ithaca, NY. |
 
-Detail for E01, N04, N03, and E05 is in `checkpoint/failure_analysis.md`.
+Detail for E01, N04, N03, and E05 is in `checkpoint/checkpoint_2/failure_analysis.md`.
 
 ## Findings
 

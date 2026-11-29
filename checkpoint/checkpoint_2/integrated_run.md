@@ -1,8 +1,8 @@
 # Integrated run
 
-`checkpoint/integrated_trace.json` is a copy of `traces/c750fa1b-e9ee-416a-a6ef-b2e28b0926ed.json`. The bytes of the JSON were not edited. `AGENT_MODE=openai` called `gpt-4.1-mini`. The parent budget was 15 and the planner budget was 15. No tool was chosen by keyword routing.
+`checkpoint/checkpoint_2/integrated_trace.json` is a copy of `traces/c750fa1b-e9ee-416a-a6ef-b2e28b0926ed.json`. The bytes of the JSON were not edited. `AGENT_MODE=openai` called `gpt-4.1-mini`. The parent budget was 15 and the planner budget was 15. No tool was chosen by keyword routing.
 
-Remembered notes were loaded from `checkpoint/integrated_profile.json`: Ithaca, NY, a 4 ft by 4 ft bed, full sun, lettuce and radish, and a preference to avoid chemical pesticides. The prompt did not name a city, a bed size, a crop, or a plan file. The turn-context retrieval included those notes and recorded no conflict with the message.
+Remembered notes were loaded from `checkpoint/checkpoint_2/integrated_profile.json`: Ithaca, NY, a 4 ft by 4 ft bed, full sun, lettuce and radish, and a preference to avoid chemical pesticides. The prompt did not name a city, a bed size, a crop, or a plan file. The turn-context retrieval included those notes and recorded no conflict with the message.
 
 ## Sequence
 

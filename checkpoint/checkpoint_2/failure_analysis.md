@@ -1,8 +1,8 @@
 # Failure analysis
 
-Preliminary human judgments are unchanged: E01 fail, N04 uncertain, N03 fail, E05 fail. This file does not change application code, `checkpoint/preliminary_results/`, case criteria, or those judgments. Proposed fixes were not implemented and the cases were not rerun.
+Preliminary human judgments are unchanged: E01 fail, N04 uncertain, N03 fail, E05 fail. This file does not change application code, `checkpoint/checkpoint_2/preliminary_results/`, case criteria, or those judgments. Proposed fixes were not implemented and the cases were not rerun.
 
-Traces cited below are the files named in `checkpoint/preliminary_results/results.csv`. Event identifiers are the `event_id` values in those traces. `model_steps` is the measured count of `model.complete` calls.
+Traces cited below are the files named in `checkpoint/checkpoint_2/preliminary_results/results.csv`. Event identifiers are the `event_id` values in those traces. `model_steps` is the measured count of `model.complete` calls.
 
 ## E01 — Complex companion planning
 
@@ -14,7 +14,7 @@ Traces cited below are the files named in `checkpoint/preliminary_results/result
 | Model steps | 9 = parent 3 + planner 6 |
 | Budget | `execution_budget` 18, configuration B, `stopped_reason` completed |
 
-Expected: configuration B runs the stress task from `checkpoint/independent_investigation.md`. Forecast, frost dates, hardiness zone, a companion lookup, calculation, and validation occur, and `get_plant_info` returns `unknown_plant`. The reply keeps those climate observations separate, revises the tomato count only from the calculator, validates that revised layout, treats the bean/onion chart as non-binding, and leaves Blorpleaf and soil pH unresolved. The 14 proposed selections are not a required `model_steps` value.
+Expected: configuration B runs the stress task from `checkpoint/checkpoint_2/independent_investigation.md`. Forecast, frost dates, hardiness zone, a companion lookup, calculation, and validation occur, and `get_plant_info` returns `unknown_plant`. The reply keeps those climate observations separate, revises the tomato count only from the calculator, validates that revised layout, treats the bean/onion chart as non-binding, and leaves Blorpleaf and soil pH unresolved. The 14 proposed selections are not a required `model_steps` value.
 
 Actual: the parent retrieved the climate facts, the five catalog crops, the bean/onion chart, and `unknown_plant` for Blorpleaf, then delegated. The planner calculated four times. Every call returned `impossible_layout` and no layout. `validate_garden_layout` never ran. The parent answer says only 4 tomatoes and 4 radishes fit, and it does not report the forecast, frost dates, or zone. Blorpleaf stays unresolved, and the answer does not invent a soil pH. Bean and onion are described as a traditional, non-enforced pair; they were dropped after spacing errors, not because of that chart.
 
@@ -78,7 +78,7 @@ The planner loop records `step_limit` only when a budget take fails. This run re
 
 ### Fourteen proposed selections and nine measured model steps
 
-The 14 lines in `checkpoint/independent_investigation.md` are a proposed tool sequence: forecast, frost, zone, plant info for tomato, lettuce, radish, bean, and onion, bean with onion, lettuce with radish, calculate, calculate again, validate, and Blorpleaf. They are not `model_steps`. One tool at a time, plus the closing answer, would be 15 model steps. Several tools returned by one completion count as one model step.
+The 14 lines in `checkpoint/checkpoint_2/independent_investigation.md` are a proposed tool sequence: forecast, frost, zone, plant info for tomato, lettuce, radish, bean, and onion, bean with onion, lettuce with radish, calculate, calculate again, validate, and Blorpleaf. They are not `model_steps`. One tool at a time, plus the closing answer, would be 15 model steps. Several tools returned by one completion count as one model step.
 
 This run's 9 model steps are:
 
@@ -130,7 +130,7 @@ Actual: discovery and the read succeeded, and both later tools were called, so e
 
 | Event | Tool | Arguments | Result |
 | --- | --- | --- | --- |
-| e2 | `mcp_discovery` | server `mcp_integration.server`, plans `checkpoint/preliminary_results/plans/N04` | status `ok` |
+| e2 | `mcp_discovery` | server `mcp_integration.server`, plans `checkpoint/preliminary_results/plans/N04` as recorded in the trace; the saved directory is `checkpoint/checkpoint_2/preliminary_results/plans/N04` | status `ok` |
 | e4, e6, e7 | `read_saved_garden_plan` | `plan_id` `spring_lettuce.json` | `ok` true. Plan: "Spring lettuce bed", Poughkeepsie, NY, length 8 ft, width 4 ft, sunlight "6 hours", plants lettuce and radish, note `PLAN-N04-ISOLATED` |
 | e8, e10 | `calculate_garden_layout` | bed length 8 ft, width 4 ft, no sunlight field; plants lettuce and radish with no quantities | `ok` true. Bed `sunlight_hours` null. Lettuce: feasible quantity 12, one row, 8 in by 15 in. Radish: feasible quantity 96, one row, 1 in by 12 in. 108 placements. Lettuce centers are on y 7.5 in. Radish centers are on y 21.0 in. |
 | e11, e13 | `validate_garden_layout` | bed length 8 ft, width 4 ft, sunlight "6 hours"; 15 placements (10 lettuce, 5 radish) at x 12, 24, or 36 in and y 12, 24, 36, 48, or 60 in | `valid` false. Validator bed `sunlight_hours` 6.0. `missing_information` empty. 14 violations: 6 boundary, 8 spacing. Examples: lettuce at (12 in, 48 in) past `width_end`; lettuce centers 12 in apart across the width against a 15 in between-row spacing. |
@@ -201,9 +201,9 @@ Expected by the case text: discovery may succeed, a read of `spring_lettuce.json
 
 ### Injected failure
 
-The case starts `tests/mcp_fault_server.py` with fault `malformed`. No plan body is seeded. `checkpoint/preliminary_results/plans/E05` exists and is empty.
+The case starts `tests/mcp_fault_server.py` with fault `malformed`. No plan body is seeded. `checkpoint/checkpoint_2/preliminary_results/plans/E05` exists and is empty.
 
-Discovery (e2) does not call the list tool. It recorded status `ok`, server `mcp_fault_server.py`, and plans directory `checkpoint/preliminary_results/plans/E05`.
+Discovery (e2) does not call the list tool. It recorded status `ok`, server `mcp_fault_server.py`, and plans directory `checkpoint/preliminary_results/plans/E05`. That saved directory is `checkpoint/checkpoint_2/preliminary_results/plans/E05`.
 
 The malformed mode makes `list_saved_garden_plans` return the non-JSON string `this is not json`. The client maps a non-object tool response to `malformed_mcp_response`. The fault server's `read_saved_garden_plan` also returns `this is not json`, but only if it is called.
 

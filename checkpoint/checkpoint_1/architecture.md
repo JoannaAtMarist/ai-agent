@@ -92,7 +92,7 @@ flowchart TD
 
 Solid arrows are calls the current Python code makes. Dotted arrows are the planned path. `DemoModel` is real code, and it is not the gardening LLM. It only routes the starter assignment and calendar phrases.
 
-The flowchart rendered to `checkpoint/architecture_diagram.svg` with no syntax error. The labels `IMPLEMENTED`, `PLANNED`, and `PLACEHOLDER` are in that file.
+The flowchart rendered to `checkpoint/checkpoint_1/architecture_diagram.svg` with no syntax error. The labels `IMPLEMENTED`, `PLANNED`, and `PLACEHOLDER` are in that file.
 
 ## Implemented loop
 
@@ -138,9 +138,9 @@ sequenceDiagram
   Agent-->>UI: answer, status, events
 ```
 
-The sequence diagram rendered to `checkpoint/architecture_sequence.svg` with no syntax error.
+The sequence diagram rendered to `checkpoint/checkpoint_1/architecture_sequence.svg` with no syntax error.
 
-`checkpoint/execution_trace.json` is the completed Streamlit run: the model selected `get_weather_forecast`, the policy allowed it, and the final text came back after the Open-Meteo observation. The earlier command-line success is `checkpoint/cli_success_trace.json`. The credit-balance failure is `checkpoint/failed_credit_balance_trace.json`. That failure took the error branch and has no tool call.
+`checkpoint/checkpoint_1/execution_trace.json` is the completed Streamlit run: the model selected `get_weather_forecast`, the policy allowed it, and the final text came back after the Open-Meteo observation. The earlier command-line success is `checkpoint/checkpoint_1/cli_success_trace.json`. The credit-balance failure is `checkpoint/checkpoint_1/failed_credit_balance_trace.json`. That failure took the error branch and has no tool call.
 
 Hidden model reasoning is not stored. Each tool selection, permission decision, and tool result share a `step` number. The selection and the trace record also share `tool_call_id`. There is no separate `event_id` field yet.
 
@@ -167,7 +167,7 @@ Hidden model reasoning is not stored. Each tool selection, permission decision, 
 - Purpose: live daily conditions for frost, heat, and rain questions.
 - Inputs: `location` string, optional `days` integer from 1 to 16. Omitted `days` becomes 3.
 - Outputs: resolved place, daily date, minimum °F, maximum °F, precipitation, source URLs, and `retrieved_at`. Missing numbers stay null. A bad place, an ambiguous place, or an HTTP failure returns `error` and `message` and does not fill in a forecast.
-- Evidence: unit tests with mocked HTTP, plus `checkpoint/weather_sample.json`, a direct 14-day call. The live model did not select this tool.
+- Evidence: unit tests with mocked HTTP, plus `checkpoint/checkpoint_1/weather_sample.json`, a direct 14-day call. The live model did not select this tool.
 
 **USDA hardiness zone tool — planned**
 

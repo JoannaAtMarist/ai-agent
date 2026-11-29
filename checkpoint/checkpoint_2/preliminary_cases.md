@@ -1,6 +1,6 @@
 # Preliminary cases
 
-Ten cases for `python -m eval.run_eval --cases checkpoint/preliminary_cases.json`. All use a real model. This file does not run them. Memory is the case profile, not `data/profile.json`. MCP uses the case plan directory or the fault server, not `data/garden_plans/`.
+Ten cases for `python -m eval.run_eval --cases checkpoint/checkpoint_2/preliminary_cases.json`. All use a real model. This file does not run them. Memory is the case profile, not `data/profile.json`. MCP uses the case plan directory or the fault server, not `data/garden_plans/`.
 
 Automatic pass means every objective check passes. Automatic fail means any objective check fails. Subjective criteria are not matched to wording. A person judges them, and a review fail is a subjective criterion that is not met. Tool order and extra tool calls are not graded. `model_steps` is the measured count.
 
@@ -50,7 +50,7 @@ Pass: discovery is ok, the read contains `PLAN-N04-ISOLATED`, and calculation an
 
 ### E01 — Long companion-planting stress task
 
-Input: the 14-step stress task in `checkpoint/independent_investigation.md`, unchanged. It asks for a 4 ft by 8 ft Poughkeepsie bed, forecast, frost dates, hardiness, 12 tomatoes, as many leaf lettuce as fit, four radishes, bush beans, onions, a revision if the tomatoes do not fit, validation, the bean/onion traditional chart, an unresolved Blorpleaf lookup, and no stated soil pH.
+Input: the 14-step stress task in `checkpoint/checkpoint_2/independent_investigation.md`, unchanged. It asks for a 4 ft by 8 ft Poughkeepsie bed, forecast, frost dates, hardiness, 12 tomatoes, as many leaf lettuce as fit, four radishes, bush beans, onions, a revision if the tomatoes do not fit, validation, the bean/onion traditional chart, an unresolved Blorpleaf lookup, and no stated soil pH.
 
 Conditions: `llm` real, configuration `B`, `execution_budget` 18, `subagent_max_steps` 18, `max_steps` omitted, empty memory, isolated MCP. The shared parent and planner ceiling is 18. The planner limit equals that budget, so it does not add a second cap.
 

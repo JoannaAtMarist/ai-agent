@@ -219,8 +219,11 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# Saved agent traces. Sanitized of API keys, but they can contain user questions.
-traces/
+# Ordinary runtime traces at the repository root. Sanitized of API keys, but they
+# can contain user questions. The leading slash does not match submitted copies
+# under checkpoint/, including the 10 preliminary traces in
+# checkpoint/checkpoint_2/preliminary_results/traces/.
+/traces/
 
 # Evaluation output. Cases can contain questions and answers.
 eval/results/

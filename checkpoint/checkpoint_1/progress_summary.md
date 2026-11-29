@@ -29,13 +29,13 @@ Those tests show:
 
 Open-Meteo is the only live external source in the project.
 
-`checkpoint/weather_sample.json` is a direct call to `get_weather_forecast("Poughkeepsie, NY", 14)`, not a model tool call. Retrieved at `2026-11-17T04:01:59.915355+00:00`. The service resolved Poughkeepsie, New York, at latitude 41.70037 and longitude -73.92097. It returned 14 daily rows in Fahrenheit, with precipitation in inches. The forecast URL is on `api.open-meteo.com`. A second GET of that URL matched the saved rows. The file says the rows were not edited.
+`checkpoint/checkpoint_1/weather_sample.json` is a direct call to `get_weather_forecast("Poughkeepsie, NY", 14)`, not a model tool call. Retrieved at `2026-11-17T04:01:59.915355+00:00`. The service resolved Poughkeepsie, New York, at latitude 41.70037 and longitude -73.92097. It returned 14 daily rows in Fahrenheit, with precipitation in inches. The forecast URL is on `api.open-meteo.com`. A second GET of that URL matched the saved rows. The file says the rows were not edited.
 
 USDA, Trefle, and Farmer's Almanac are not connected.
 
 ## 4. What our execution trace demonstrates
 
-`checkpoint/execution_trace.json` is a byte copy of the Streamlit run `traces/19d7c0bd-e624-4c46-8bc4-c1af40f1dd56.json`. `DemoModel` was not used.
+`checkpoint/checkpoint_1/execution_trace.json` is a byte copy of the Streamlit run `traces/19d7c0bd-e624-4c46-8bc4-c1af40f1dd56.json`. `DemoModel` was not used.
 
 | Field | Recorded value |
 | --- | --- |
@@ -51,9 +51,9 @@ USDA, Trefle, and Farmer's Almanac are not connected.
 
 The event order is `user_request`, `llm_tool_selection`, `permission_decision`, `tool_result`, `final_response`. The answer's temperatures are the tool's minimums. The frost-cloth advice is the model's wording, not a field from Open-Meteo.
 
-The first completed command-line run is preserved as `checkpoint/cli_success_trace.json` (`c8fee28c-cfc5-4e4c-844c-df2f62c2d920`). It used the same tool and the same three lows. Its answer named November 16 and possibly November 17.
+The first completed command-line run is preserved as `checkpoint/checkpoint_1/cli_success_trace.json` (`c8fee28c-cfc5-4e4c-844c-df2f62c2d920`). It used the same tool and the same three lows. Its answer named November 16 and possibly November 17.
 
-The failed run is preserved as `checkpoint/failed_credit_balance_trace.json` (`f7473070-93d4-42af-973c-ec0f4e384f42`). Its status is `error`, and its only events are `user_request` and `model_error` for HTTP 429 `credit_balance_exhausted`.
+The failed run is preserved as `checkpoint/checkpoint_1/failed_credit_balance_trace.json` (`f7473070-93d4-42af-973c-ec0f4e384f42`). Its status is `error`, and its only events are `user_request` and `model_error` for HTTP 429 `credit_balance_exhausted`.
 
 ## 5. What is planned but not implemented
 
@@ -71,7 +71,7 @@ The failed run is preserved as `checkpoint/failed_credit_balance_trace.json` (`f
 2. Load a Garden Planning Skill and record `skill_loaded` on a layout question.
 3. Add the Layout Planning Subagent with a step limit and the validation tool.
 4. Connect one filesystem MCP read, and require a button before any write.
-5. Turn the remaining prompts in `checkpoint/evaluation_plan.md` into runnable cases, including the failures. The frost prompt now has a completed live trace.
+5. Turn the remaining prompts in `checkpoint/checkpoint_1/evaluation_plan.md` into runnable cases, including the failures. The frost prompt now has a completed live trace.
 
 ## 7. Independent investigation: companion-planting optimization
 

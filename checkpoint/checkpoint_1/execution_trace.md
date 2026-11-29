@@ -1,11 +1,11 @@
 # Checkpoint execution
 
-This file explains the Streamlit run copied into `checkpoint/execution_trace.json`. The copy matches `traces/19d7c0bd-e624-4c46-8bc4-c1af40f1dd56.json`. The bytes of the JSON were not edited. `AGENT_MODE=openai` called `gpt-4.1-mini` at `https://api.openai.com/v1`. `DemoModel` was not used.
+This file explains the Streamlit run copied into `checkpoint/checkpoint_1/execution_trace.json`. The copy matches `traces/19d7c0bd-e624-4c46-8bc4-c1af40f1dd56.json`. The bytes of the JSON were not edited. `AGENT_MODE=openai` called `gpt-4.1-mini` at `https://api.openai.com/v1`. `DemoModel` was not used.
 
 Two earlier runs are kept unchanged:
 
-- `checkpoint/cli_success_trace.json`, also at `traces/c8fee28c-cfc5-4e4c-844c-df2f62c2d920.json`. That command-line run completed with the same tool and the same three lows. Its answer named November 16 and possibly November 17.
-- `checkpoint/failed_credit_balance_trace.json`, also at `traces/f7473070-93d4-42af-973c-ec0f4e384f42.json`. That run stopped with HTTP 429 `credit_balance_exhausted` and contains no tool call.
+- `checkpoint/checkpoint_1/cli_success_trace.json`, also at `traces/c8fee28c-cfc5-4e4c-844c-df2f62c2d920.json`. That command-line run completed with the same tool and the same three lows. Its answer named November 16 and possibly November 17.
+- `checkpoint/checkpoint_1/failed_credit_balance_trace.json`, also at `traces/f7473070-93d4-42af-973c-ec0f4e384f42.json`. That run stopped with HTTP 429 `credit_balance_exhausted` and contains no tool call.
 
 ## Run
 

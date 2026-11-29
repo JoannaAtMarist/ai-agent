@@ -1,6 +1,6 @@
 # Architecture diagram handoff
 
-Use this note to update the original diagram by hand. The files to replace are `checkpoint/architecture.md`, `checkpoint/architecture_diagram.svg`, and `checkpoint/architecture_sequence.svg`. Those files still show the November 18 frost-only loop: one weather tool, a whole-profile dump, and skill, planner, USDA, Trefle, layout, MCP, selective memory, and approval drawn as planned.
+Use this note to update the original diagram by hand. The files to replace are `checkpoint/checkpoint_1/architecture.md`, `checkpoint/checkpoint_1/architecture_diagram.svg`, and `checkpoint/checkpoint_1/architecture_sequence.svg`. Those files still show the November 18 frost-only loop: one weather tool, a whole-profile dump, and skill, planner, USDA, Trefle, layout, MCP, selective memory, and approval drawn as planned.
 
 The redraw is pending teammate work. This file is the brief, not the final diagram. The other 17 evaluation cases are also pending. This repository has 10 preliminary live cases and a 7-case mock example file. It does not contain the 27-case suite.
 
@@ -125,7 +125,7 @@ A note change is a proposal with a `proposal_id`. Approve writes one matching un
 
 Every event gets `event_id`, `trace_id`, `agent` (`parent`, `garden_planner`, or `application`), and a timestamp. Planner events and approval follow-ups also get `parent_event_id`. Tool selection, permission, and result share `step` and `tool_call_id`. `stopped_reason` is how the loop exited. `completion` is `completed`, `partial`, `tool_failure`, `step_limit`, or `error`. The sanitizer redacts the live key and secret-shaped text. Hidden model reasoning is not stored.
 
-The integrated example of this path is trace `c750fa1b-e9ee-416a-a6ef-b2e28b0926ed` in `checkpoint/integrated_trace.json`. It includes `user_request`, `mcp_discovery`, `memory_retrieval`, `llm_tool_selection`, `permission_decision`, `mcp_call`, `skill_loaded`, `subagent_handoff`, `subagent_result`, `tool_result`, and `final_response`.
+The integrated example of this path is trace `c750fa1b-e9ee-416a-a6ef-b2e28b0926ed` in `checkpoint/checkpoint_2/integrated_trace.json`. It includes `user_request`, `mcp_discovery`, `memory_retrieval`, `llm_tool_selection`, `permission_decision`, `mcp_call`, `skill_loaded`, `subagent_handoff`, `subagent_result`, `tool_result`, and `final_response`.
 
 ## Evaluation runner, drawn separately
 
@@ -135,7 +135,7 @@ The integrated example of this path is trace `c750fa1b-e9ee-416a-a6ef-b2e28b0926
 | --- | --- |
 | Case file | Input, `llm` `mock` or `real`, memory dict, MCP mode, objective checks, subjective criteria. |
 | `eval/examples/cases.json` | Seven mock cases for the harness. |
-| `checkpoint/preliminary_cases.json` | Ten real cases already run. |
+| `checkpoint/checkpoint_2/preliminary_cases.json` | Ten real cases already run. |
 | Remaining 17 cases | Pending teammate work. Absent from the repository. |
 | `--configuration A` | Baseline. `plan_garden` is omitted and a call is denied. The parent follows the garden-planning procedure with the layout tools. |
 | `--configuration B` | Experimental. The parent may call `plan_garden`. The planner follows the procedure with the four layout tools. |

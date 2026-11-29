@@ -89,7 +89,7 @@ MAX_AGENT_STEPS=5
 
 The Streamlit sidebar sets the parent and planner budgets for the next run, from 1 to 30, so a 10–15 step stress test does not require editing `.env`. **Reset session** clears the question, answer, trace, and pending approvals on the page. It does not delete `data/profile.json` or the approval ledger. The page shows the run id, a download for the trace file, tool errors, and whether the outcome was completed, partial, a tool failure, a step limit, or a model error. Approve and Deny still apply to one proposed garden-note change.
 
-`OPENAI_API_KEY` must be a key for an account that still has API credits. An earlier live call was rejected with HTTP 429, code `credit_balance_exhausted`. That file is `checkpoint/failed_credit_balance_trace.json`. A later call with the configured key completed. Do not paste the key into the README, the chat, or a trace.
+`OPENAI_API_KEY` must be a key for an account that still has API credits. An earlier live call was rejected with HTTP 429, code `credit_balance_exhausted`. That file is `checkpoint/checkpoint_1/failed_credit_balance_trace.json`. A later call with the configured key completed. Do not paste the key into the README, the chat, or a trace.
 
 Leave `AGENT_MODE=demo` when you want the offline scripted demo without a key. Demo mode is not evidence that a model selected the weather tool.
 
@@ -140,12 +140,12 @@ Inspect the newest trace, and the checkpoint copies:
 
 ```powershell
 Get-ChildItem .\traces\*.json | Sort-Object LastWriteTime | Select-Object -Last 1 | Get-Content
-Get-Content .\checkpoint\execution_trace.md
-Get-Content .\checkpoint\execution_trace.json
-Get-Content .\checkpoint\weather_sample.json
+Get-Content .\checkpoint\checkpoint_1\execution_trace.md
+Get-Content .\checkpoint\checkpoint_1\execution_trace.json
+Get-Content .\checkpoint\checkpoint_1\weather_sample.json
 ```
 
-`checkpoint\execution_trace.json` is the Streamlit run `19d7c0bd-e624-4c46-8bc4-c1af40f1dd56`. It records `get_weather_forecast` for Poughkeepsie, an allowed permission, the Open-Meteo observation, and the model's answer. The earlier command-line success is `checkpoint\cli_success_trace.json`. The failed 429 run is `checkpoint\failed_credit_balance_trace.json`. `checkpoint\weather_sample.json` is an earlier direct 14-day fetch, not the model-selected call.
+`checkpoint\checkpoint_1\execution_trace.json` is the Streamlit run `19d7c0bd-e624-4c46-8bc4-c1af40f1dd56`. It records `get_weather_forecast` for Poughkeepsie, an allowed permission, the Open-Meteo observation, and the model's answer. The earlier command-line success is `checkpoint\checkpoint_1\cli_success_trace.json`. The failed 429 run is `checkpoint\checkpoint_1\failed_credit_balance_trace.json`. `checkpoint\checkpoint_1\weather_sample.json` is an earlier direct 14-day fetch, not the model-selected call.
 
 A completed live run has `llm_tool_selection`, `permission_decision`, `tool_result`, and `final_response`, and the forecast numbers in the answer match that tool result.
 
@@ -192,7 +192,7 @@ python -m unittest discover -s tests -v
 
 `tests/test_starter.py` covers the original demo loop, permissions, and profile file. `tests/test_weather.py` covers forecast parsing, validation, ambiguous places, service failures, and the trace file. `tests/test_garden_climate.py` covers frost dates, hardiness zones, unsupported places, and a scripted multi-tool trace. `tests/test_mcp_garden_plans.py` covers the local garden-plan MCP server, including one test that starts the stdio client and server. `tests/test_trace_surface.py` covers trace ids, completion status, redaction, the Windows-compatible plan reader, and session reset. Those tests use mocked HTTP responses where a forecast is involved. They do not call a live model and they do not prove that a particular API key works.
 
-`python -m eval.run_eval` runs the example cases in `eval/examples/cases.json` with scripted models and writes `eval/results/results.json` and `results.csv`. See `eval/README.md` for the case schema, subsets, and `--allow-live`. The example file does not call a live model. `--configuration A` plans in the main agent and denies delegation. `--configuration B` can delegate to the garden planner. The comparison protocol is `checkpoint/independent_investigation.md`.
+`python -m eval.run_eval` runs the example cases in `eval/examples/cases.json` with scripted models and writes `eval/results/results.json` and `results.csv`. See `eval/README.md` for the case schema, subsets, and `--allow-live`. The example file does not call a live model. `--configuration A` plans in the main agent and denies delegation. `--configuration B` can delegate to the garden planner. The comparison protocol is `checkpoint/checkpoint_2/independent_investigation.md`.
 
 ## Project layout
 
@@ -205,7 +205,7 @@ python -m unittest discover -s tests -v
 - `tracing.py`: sanitized JSON trace files
 - `permissions/policy.py`: read-only allow list, approval for garden-note changes, and the block rule for unknown tools
 - `app.py`: Streamlit interface
-- `checkpoint/`: saved live-run trace and the separate Open-Meteo sample described above
+- `checkpoint/`: `checkpoint_1/` is the November 18 frost baseline; `checkpoint_2/` is the current integration and evaluation checkpoint. See `checkpoint/README.md`.
 - `memory/store.py`: local garden notes. Retrieval keeps the fields that match the question and labels them as remembered.
 - `subagents/garden_planner.py`: bounded garden-layout planner
 - `subagents/research_agent.py`: unused starter placeholder
