@@ -192,7 +192,7 @@ python -m unittest discover -s tests -v
 
 `tests/test_starter.py` covers the original demo loop, permissions, and profile file. `tests/test_weather.py` covers forecast parsing, validation, ambiguous places, service failures, and the trace file. `tests/test_garden_climate.py` covers frost dates, hardiness zones, unsupported places, and a scripted multi-tool trace. `tests/test_mcp_garden_plans.py` covers the local garden-plan MCP server, including one test that starts the stdio client and server. `tests/test_trace_surface.py` covers trace ids, completion status, redaction, the Windows-compatible plan reader, and session reset. Those tests use mocked HTTP responses where a forecast is involved. They do not call a live model and they do not prove that a particular API key works.
 
-`python -m eval.run_eval` still scores the scripted demo tools. It is the starter baseline, not the weather evaluation.
+`python -m eval.run_eval` runs the example cases in `eval/examples/cases.json` with scripted models and writes `eval/results/results.json` and `results.csv`. See `eval/README.md` for the case schema, subsets, and `--allow-live`. The example file does not call a live model.
 
 ## Project layout
 
@@ -215,7 +215,7 @@ python -m unittest discover -s tests -v
 - `mcp_integration/server.py`: read-only garden-plan MCP server
 - `ui_session.py`: reset, step-limit bounds, and trace download helpers
 - `data/garden_plans/`: saved plans, including the labeled sample plan
-- `eval/run_eval.py`: demo-tool baseline
+- `eval/run_eval.py`: case runner for mock and live runs. `eval/examples/cases.json` is a small sample, not the full case list.
 - `tests/`: offline tests
 
 ## Safety
@@ -224,4 +224,4 @@ Use your own API key and keep it in `.env`. Traces are written to `traces/` and 
 
 ## Still open
 
-- A larger success and failure evaluation for the gardening tasks
+- The 27-case gardening suite itself. The runner can load it once that file exists.

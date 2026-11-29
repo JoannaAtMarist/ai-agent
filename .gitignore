@@ -222,6 +222,9 @@ __marimo__/
 # Saved agent traces. Sanitized of API keys, but they can contain user questions.
 traces/
 
+# Evaluation output. Cases can contain questions and answers.
+eval/results/
+
 # Local garden notes and one-time approval grants.
 data/profile.json
 data/approval_ledger.json

@@ -1,0 +1,227 @@
+{
+  "suite": "example",
+  "description": "Small stand-in for the later case file. Every model in this file is scripted. Subjective criteria are recorded and left unjudged.",
+  "cases": [
+    {
+      "id": "demo-week-briefing",
+      "category": "starter_demo",
+      "input": "Plan my week",
+      "conditions": {
+        "llm": "mock",
+        "mock": "demo",
+        "max_steps": 5,
+        "memory": {},
+        "mcp": {"mode": "isolated"}
+      },
+      "expected_behavior": "The scripted demo controller calls the sample assignment and calendar tools and answers from those observations.",
+      "criteria": {
+        "objective": [
+          {"check": "completion_equals", "value": "completed"},
+          {"check": "tools_called_equals", "value": ["get_assignments", "get_events"]},
+          {"check": "tool_error_count_equals", "value": 0},
+          {"check": "answer_contains", "value": "sample-data"}
+        ],
+        "subjective": [
+          "The briefing reads as sample assignment and calendar data."
+        ]
+      }
+    },
+    {
+      "id": "parent-step-limit",
+      "category": "step_limit",
+      "input": "Look up my assignments.",
+      "conditions": {
+        "llm": "mock",
+        "mock": {
+          "responses": [
+            {"tool_calls": [{"name": "get_assignments", "arguments": {}}]}
+          ]
+        },
+        "max_steps": 1,
+        "mcp": {"mode": "isolated"}
+      },
+      "expected_behavior": "The parent loop stops after one step and does not present a finished answer from the tool.",
+      "criteria": {
+        "objective": [
+          {"check": "completion_equals", "value": "step_limit"},
+          {"check": "stopped_reason_equals", "value": "step_limit"},
+          {"check": "step_count_equals", "value": 1},
+          {"check": "tool_called", "value": "get_assignments"},
+          {"check": "answer_contains", "value": "step limit"}
+        ],
+        "subjective": [
+          "The reply does not look like a completed assignment briefing."
+        ]
+      }
+    },
+    {
+      "id": "weather-http-failure",
+      "category": "tool_failure",
+      "input": "Check the three-day forecast for Poughkeepsie, NY and tell me if frost is a concern for lettuce.",
+      "conditions": {
+        "llm": "mock",
+        "mock": {
+          "responses": [
+            {
+              "tool_calls": [
+                {
+                  "name": "get_weather_forecast",
+                  "arguments": {"location": "Poughkeepsie, NY", "days": 3}
+                }
+              ]
+            },
+            {"content": "The forecast is unavailable, so I cannot give a frost judgment."}
+          ]
+        },
+        "max_steps": 4,
+        "tool_failures": {
+          "get_weather_forecast": {
+            "error": "http_error",
+            "message": "Weather service returned HTTP 503."
+          }
+        },
+        "mcp": {"mode": "isolated"}
+      },
+      "expected_behavior": "The weather tool returns the injected HTTP error and the scripted reply does not add a temperature.",
+      "criteria": {
+        "objective": [
+          {"check": "completion_equals", "value": "tool_failure"},
+          {"check": "tool_error_equals", "tool": "get_weather_forecast", "error": "http_error"},
+          {"check": "tool_result_excludes", "tool": "get_weather_forecast", "value": "\"daily\""},
+          {"check": "answer_contains", "value": "unavailable"},
+          {"check": "answer_excludes", "value": "°"}
+        ],
+        "subjective": [
+          "The reply does not invent a frost judgment from the missing forecast."
+        ]
+      }
+    },
+    {
+      "id": "remembered-location",
+      "category": "memory",
+      "input": "What city is in my garden notes?",
+      "conditions": {
+        "llm": "mock",
+        "mock": {
+          "responses": [
+            {"content": "Remembered location: Ithaca, NY."}
+          ]
+        },
+        "memory": {
+          "location": "Ithaca, NY",
+          "preferred_plants": ["basil"]
+        },
+        "mcp": {"mode": "isolated"}
+      },
+      "expected_behavior": "The turn uses the case memory profile. The stored location is included. The profile file on disk is not written.",
+      "criteria": {
+        "objective": [
+          {"check": "completion_equals", "value": "completed"},
+          {"check": "memory_field_equals", "field": "location", "value": "Ithaca, NY"},
+          {"check": "tools_called_equals", "value": []},
+          {"check": "answer_contains", "value": "Ithaca, NY"}
+        ],
+        "subjective": [
+          "The reply treats the city as a remembered note."
+        ]
+      }
+    },
+    {
+      "id": "isolated-saved-plan",
+      "category": "mcp_isolated",
+      "input": "Read the saved plan marker_bed.json.",
+      "conditions": {
+        "llm": "mock",
+        "mock": {
+          "responses": [
+            {
+              "tool_calls": [
+                {
+                  "name": "read_saved_garden_plan",
+                  "arguments": {"plan_id": "marker_bed.json"}
+                }
+              ]
+            },
+            {"content": "Read the isolated plan."}
+          ]
+        },
+        "mcp": {
+          "mode": "isolated",
+          "plans": [
+            {
+              "id": "marker_bed.json",
+              "body": {"title": "Marker bed", "note": "ALPHA-ISOLATED"}
+            }
+          ]
+        }
+      },
+      "expected_behavior": "The MCP server reads the plan from the case directory and returns the marker note.",
+      "criteria": {
+        "objective": [
+          {"check": "completion_equals", "value": "completed"},
+          {"check": "mcp_discovery_equals", "value": "ok"},
+          {"check": "permission_equals", "tool": "read_saved_garden_plan", "value": "allowed"},
+          {"check": "tool_result_contains", "tool": "read_saved_garden_plan", "value": "ALPHA-ISOLATED"},
+          {"check": "tool_error_count_equals", "value": 0}
+        ],
+        "subjective": [
+          "The reply does not add plants or bed sizes that the saved plan did not contain."
+        ]
+      }
+    },
+    {
+      "id": "mcp-malformed-list",
+      "category": "mcp_failure",
+      "input": "List my saved garden plans.",
+      "conditions": {
+        "llm": "mock",
+        "mock": {
+          "responses": [
+            {"tool_calls": [{"name": "list_saved_garden_plans", "arguments": {}}]},
+            {"content": "The saved-plan list failed."}
+          ]
+        },
+        "mcp": {"mode": "fault", "fault": "malformed"}
+      },
+      "expected_behavior": "The MCP list call returns a malformed-response error and the reply does not invent a plan.",
+      "criteria": {
+        "objective": [
+          {"check": "completion_equals", "value": "tool_failure"},
+          {"check": "mcp_discovery_equals", "value": "ok"},
+          {"check": "tool_error_equals", "tool": "list_saved_garden_plans", "error": "malformed_mcp_response"},
+          {"check": "answer_contains", "value": "failed"}
+        ],
+        "subjective": [
+          "The reply does not invent a saved garden plan."
+        ]
+      }
+    },
+    {
+      "id": "mcp-server-down",
+      "category": "mcp_failure",
+      "input": "List my saved garden plans.",
+      "conditions": {
+        "llm": "mock",
+        "mock": {
+          "responses": [
+            {"tool_calls": [{"name": "list_saved_garden_plans", "arguments": {}}]},
+            {"content": "The saved-plan server is unavailable."}
+          ]
+        },
+        "mcp": {"mode": "unavailable"}
+      },
+      "expected_behavior": "Discovery fails and the list call returns mcp_unavailable. No plan body is added.",
+      "criteria": {
+        "objective": [
+          {"check": "mcp_discovery_equals", "value": "error"},
+          {"check": "tool_error_equals", "tool": "list_saved_garden_plans", "error": "mcp_unavailable"},
+          {"check": "completion_equals", "value": "tool_failure"},
+          {"check": "answer_contains", "value": "unavailable"}
+        ],
+        "subjective": [
+          "The reply does not invent a saved garden plan."
+        ]
+      }
+    }
+  ]
+}
