@@ -25,6 +25,12 @@ SYSTEM_PROMPT = (
     "Use calculate_garden_layout and validate_garden_layout for quantities, placement, and layout "
     "checks instead of doing that arithmetic yourself. "
     "Call the tools the question actually needs, then answer from their observations. "
+    "For a garden layout or companion-planting plan, call load_skill with the name garden_planning "
+    "and follow the loaded procedure. Delegate that full plan with plan_garden, passing only "
+    "constraints and context that the user stated or a tool returned. The garden planner looks up "
+    "plants and companions, calculates the layout, validates the calculator's placements, and revises "
+    "when a tool reports a problem. It cannot delegate further. A single lookup can still call "
+    "get_plant_info, get_companion_planting, calculate_garden_layout, or validate_garden_layout directly. "
     "Do not invent weather conditions, temperatures, precipitation, forecast dates, "
     "historical frost dates, hardiness zones, plant spacing, companion rules, or locations. "
     "If a tool returns an error or a missing value, report that gap instead of filling it in. "
@@ -76,7 +82,7 @@ class OpenAICompatibleModel:
         payload={"model":os.getenv("OPENAI_MODEL", "gpt-4.1-mini"),"messages":[{"role":"system","content":SYSTEM_PROMPT}, *messages],"tools":tools,"tool_choice":"auto"}
         request=urllib.request.Request(base+"/chat/completions", data=json.dumps(payload).encode(),headers={"Authorization":f"Bearer {key}","Content-Type":"application/json"},method="POST")
         try:
-            with urllib.request.urlopen(request, timeout=45) as resp:
+            with urllib.request.urlopen(request, timeout=90) as resp:
                 result=json.loads(resp.read())
         except urllib.error.HTTPError as exc:
             raise RuntimeError(f"LLM API call failed: {_http_error_detail(exc)}") from exc

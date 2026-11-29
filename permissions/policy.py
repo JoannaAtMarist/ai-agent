@@ -11,6 +11,8 @@ READ_ONLY_REASONS = {
     "get_companion_planting": "Read-only companion-planting lookup",
     "calculate_garden_layout": "Read-only garden-layout calculation",
     "validate_garden_layout": "Read-only garden-layout validation",
+    "load_skill": "Read-only skill instructions",
+    "plan_garden": "Read-only garden-planning delegation",
 }
 ALLOWED_READ_TOOLS = set(READ_ONLY_REASONS)
 APPROVAL_REQUIRED = {"create_calendar_event", "send_email"}

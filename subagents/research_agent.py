@@ -1,4 +1,4 @@
-"""Subagent scaffold (not wired into the demo agent)."""
+"""Starter research scaffold. Garden layout delegation is subagents/garden_planner.py."""
 
 def research_subagent(task: str) -> dict:
     # TODO (students): Give this subagent its own task-specific instructions,

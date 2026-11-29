@@ -4,6 +4,7 @@ Sample course tools remain for the offline demo. Gardening tools are registered
 here so the model can select them.
 """
 from typing import Any
+from skills.loader import load_skill
 from tools.frost import get_frost_dates
 from tools.garden_layout import calculate_garden_layout, validate_garden_layout
 from tools.garden_plants import get_companion_planting, get_plant_info
@@ -261,6 +262,69 @@ TOOL_SCHEMAS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "load_skill",
+            "description": (
+                "Load a reusable skill procedure by name. "
+                "Use garden_planning before a bed layout or companion-planting plan, then follow the loaded instructions. "
+                "The result is the procedure text. It does not grant new permissions and does not invent missing garden data."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "description": "Skill id, such as garden_planning.",
+                    },
+                },
+                "required": ["name"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "plan_garden",
+            "description": (
+                "Delegate a garden layout and companion-planting plan to the garden planning subagent. "
+                "Pass only constraints and context the user stated or a tool returned. "
+                "The subagent uses plant, companion, layout, and validation tools, revises when those tools "
+                "report a problem, and cannot delegate further. "
+                "Direct plant and layout tools remain available for a single lookup."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "task": {
+                        "type": "string",
+                        "description": "What the planner should decide, in the user's terms.",
+                    },
+                    "constraints": {
+                        "type": "object",
+                        "description": "Stated bed size, crops, sunlight, location, and notes. Omit unknown fields.",
+                        "properties": {
+                            "bed_length": {"type": "string"},
+                            "bed_width": {"type": "string"},
+                            "sunlight": {"type": "string"},
+                            "plants": {"type": "array", "items": {"type": "string"}},
+                            "location": {"type": "string"},
+                            "notes": {"type": "string"},
+                        },
+                        "additionalProperties": False,
+                    },
+                    "context": {
+                        "type": "string",
+                        "description": "Facts already confirmed by the user or a tool. Do not add unstated facts.",
+                    },
+                },
+                "required": ["task"],
+                "additionalProperties": False,
+            },
+        },
+    },
 ]
 
 SAMPLE_ASSIGNMENTS = [
@@ -309,4 +373,13 @@ def execute_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(args, dict):
             raise ValueError("tool arguments must be an object")
         return validate_garden_layout(args.get("bed"), args.get("placements"))
+    if name == "load_skill":
+        if not isinstance(args, dict):
+            raise ValueError("tool arguments must be an object")
+        return load_skill(args.get("name"))
+    if name == "plan_garden":
+        return {
+            "error": "delegation_required",
+            "message": "plan_garden runs inside the agent loop so the garden planner can call the model.",
+        }
     raise ValueError(f"Unknown tool: {name}")

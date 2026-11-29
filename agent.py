@@ -11,6 +11,7 @@ from llm_client import get_model
 from tools.registry import TOOL_SCHEMAS, execute_tool
 from permissions.policy import check_tool
 from memory.store import retrieve_relevant_profile
+from subagents.garden_planner import run_garden_planner
 from tracing import sanitize, utc_now, write_trace
 
 
@@ -20,12 +21,15 @@ def run_agent(
     model: Any = None,
     max_steps: int | None = None,
     trace_dir: str | Path | None = None,
+    subagent_max_steps: int | None = None,
 ) -> dict:
     """Return {answer, trace, stopped_reason, events, trace_id}; bounded tool calls avoid runaway loops."""
     model = model or get_model()
     max_steps = max_steps if max_steps is not None else int(os.getenv("MAX_AGENT_STEPS", "5"))
     if max_steps < 1:
         raise ValueError("max_steps must be >= 1")
+    if subagent_max_steps is not None and subagent_max_steps < 1:
+        raise ValueError("subagent_max_steps must be >= 1")
     directory = Path(trace_dir) if trace_dir is not None else Path(os.getenv("TRACE_DIR", "traces"))
     started_at = utc_now()
     trace_id = str(uuid.uuid4())
@@ -88,15 +92,37 @@ def run_agent(
                     "status": decision.status,
                     "reason": decision.reason,
                 })
+                nested_trace = None
                 if decision.status != "allowed":
                     result = {"error": "Tool blocked by permission policy", "reason": decision.reason}
                 elif parse_error:
                     result = {"error": parse_error}
+                elif name == "plan_garden":
+                    delegated = _delegate_garden_plan(
+                        arguments,
+                        model,
+                        events,
+                        step + 1,
+                        call.get("id"),
+                        subagent_max_steps,
+                    )
+                    result = delegated["outcome"]
+                    nested_trace = delegated["nested_trace"]
                 else:
                     try:
                         result = execute_tool(name, arguments)
                     except (ValueError, TypeError, KeyError) as exc:
                         result = {"error": str(exc)}
+                if name == "load_skill" and isinstance(result, dict) and "error" not in result:
+                    events.append({
+                        "event": "skill_loaded",
+                        "timestamp": utc_now(),
+                        "step": step + 1,
+                        "tool_call_id": call.get("id"),
+                        "skill": result.get("name"),
+                        "source": result.get("source"),
+                        "supplied_to_model": True,
+                    })
                 record = {
                     "step": step + 1,
                     "timestamp": timestamp,
@@ -107,6 +133,8 @@ def run_agent(
                     "permission_reason": decision.reason,
                     "result": result,
                 }
+                if nested_trace is not None:
+                    record["nested_trace"] = nested_trace
                 trace.append(record)
                 events.append({
                     "event": "tool_result",
@@ -142,6 +170,53 @@ def run_agent(
             pass
         raise
 
+def _delegate_garden_plan(arguments, model, events, step, tool_call_id, subagent_max_steps) -> dict:
+    """Start the garden planner, or return an input error without a nested run."""
+    if not isinstance(arguments, dict):
+        return {"outcome": _plan_input_error("plan_garden arguments must be an object."), "nested_trace": []}
+    task = arguments.get("task")
+    if not isinstance(task, str) or not task.strip():
+        return {"outcome": _plan_input_error("plan_garden requires a task string."), "nested_trace": []}
+    constraints = arguments.get("constraints", {})
+    if constraints is None:
+        constraints = {}
+    if not isinstance(constraints, dict):
+        return {"outcome": _plan_input_error("constraints must be an object."), "nested_trace": []}
+    context = arguments.get("context", "")
+    if context is None:
+        context = ""
+    if not isinstance(context, str):
+        return {"outcome": _plan_input_error("context must be a string."), "nested_trace": []}
+    return run_garden_planner(
+        task.strip(),
+        constraints=constraints,
+        context=context,
+        model=model,
+        max_steps=subagent_max_steps,
+        parent_events=events,
+        parent_step=step,
+        parent_tool_call_id=tool_call_id,
+    )
+
+
+def _plan_input_error(message: str) -> dict:
+    return {
+        "error": "invalid_input",
+        "message": message,
+        "subagent": "garden_planner",
+        "skill": "garden_planning",
+        "stopped_reason": "error",
+        "layout": None,
+        "validation": None,
+        "limitations": [],
+        "unresolved_constraints": [message],
+        "revised": False,
+        "validation_used_calculator_layout": None,
+        "summary": message,
+        "steps_used": 0,
+    }
+
+
 def _parse_arguments(call: dict) -> tuple[Any, str | None]:
     try:
         raw = call["function"].get("arguments")
@@ -175,8 +250,6 @@ def _save_run(payload: dict, directory: Path) -> dict:
         safe["trace_save_error"] = "Could not save the trace file."
     return safe
 
-# TODO (students): Implement real subagent delegation with bounded autonomy.
-# TODO (students): Load a reusable skill for relevant tasks and log skill usage.
 # TODO (students): Integrate at least one real MCP tool into the tool registry.
 # TODO (students): Experiment with a memory strategy and log retrieval decisions.
 # TODO (students): Add authorization / user approval for any side-effectful tools.

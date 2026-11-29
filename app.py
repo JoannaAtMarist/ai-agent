@@ -12,8 +12,9 @@ PROFILE_FILE = Path("data/profile.json")
 st.set_page_config(page_title="Gardening Chatbot", page_icon="🌱")
 st.title("Gardening Chatbot")
 st.caption(
-    "Ask about garden conditions, plant choice, and frost. "
-    "The model can call tools for the live forecast, historical frost dates, and USDA hardiness zone."
+    "Ask about garden conditions, plant choice, frost, and bed layouts. "
+    "The model can call forecast, frost, hardiness, plant, and layout tools, "
+    "load the garden planning skill, or delegate a layout to the garden planner."
 )
 
 with st.sidebar:
@@ -69,6 +70,7 @@ if st.button("Run agent"):
 
 st.divider()
 st.caption(
-    "Forecasts, historical frost dates, and hardiness zones are used when the model calls those tools. "
-    "Subagent, skills, MCP, and selective memory are still open."
+    "Forecasts, frost dates, hardiness zones, and layout checks are used when the model calls those tools. "
+    "A layout plan can load the garden planning skill and delegate to a bounded planner. "
+    "MCP and selective memory are still open."
 )
