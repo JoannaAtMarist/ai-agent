@@ -13,7 +13,7 @@ st.set_page_config(page_title="Gardening Chatbot", page_icon="🌱")
 st.title("Gardening Chatbot")
 st.caption(
     "Ask about garden conditions, plant choice, and frost. "
-    "Live weather is fetched when the model calls the weather tool."
+    "The model can call tools for the live forecast, historical frost dates, and USDA hardiness zone."
 )
 
 with st.sidebar:
@@ -69,6 +69,6 @@ if st.button("Run agent"):
 
 st.divider()
 st.caption(
-    "This checkpoint uses the weather tool when AGENT_MODE=openai. "
+    "Forecasts, historical frost dates, and hardiness zones are used when the model calls those tools. "
     "Subagent, skills, MCP, and selective memory are still open."
 )

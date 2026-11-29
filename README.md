@@ -2,7 +2,7 @@
 
 This is a college final project based on the Intro to GenAI agent starter. The November 18 checkpoint is a small working agent for garden questions.
 
-The agent can help with garden layouts, plant selection, growing conditions, and troubleshooting. Companion-planting optimization is planned as a later investigation. This checkpoint adds one live tool: a daily weather forecast from [Open-Meteo](https://open-meteo.com/).
+The agent can help with garden layouts, plant selection, growing conditions, and troubleshooting. Companion-planting optimization is planned as a later investigation. It can call a live daily forecast from [Open-Meteo](https://open-meteo.com/), historical frost dates, and a USDA hardiness zone.
 
 When `AGENT_MODE=openai`, the configured model chooses the next action. The application does not pick the weather tool with keyword rules. A tool call is checked by the permission policy, executed, sent back to the model as an observation, and the model then writes the final answer. Each run is saved as a sanitized JSON trace.
 
@@ -12,6 +12,7 @@ These starter pieces are still placeholders: subagents, skills, MCP, and selecti
 
 - Gardening system prompt. It tells the model to call a tool for live conditions, to avoid inventing weather, and to keep confirmed tool results separate from general gardening advice.
 - `get_weather_forecast(location, days=3)` in `tools/weather.py`, registered in `tools/registry.py`.
+- `get_frost_dates(location)` and `get_hardiness_zone(location)`, registered the same way and allowed as read-only lookups.
 - Open-Meteo geocoding and forecast requests. Temperatures are requested in Fahrenheit. The result includes daily minimum and maximum temperatures, precipitation, dates, the URLs that were called, and the retrieval time.
 - Invalid locations, ambiguous matches, missing fields, HTTP errors, and timeouts return an error object. They do not invent a forecast.
 - `get_weather_forecast` is allowed as a read-only tool. Unknown tools stay blocked.
@@ -50,7 +51,7 @@ OPENAI_MODEL=gpt-4.1-mini
 MAX_AGENT_STEPS=5
 ```
 
-`OPENAI_MODEL` must be a model that supports tool calling. `OPENAI_BASE_URL` can point at another OpenAI-compatible endpoint. If `OPENAI_BASE_URL` or `OPENAI_MODEL` is unset, the client uses `https://api.openai.com/v1` and `gpt-4.1-mini`. If `MAX_AGENT_STEPS` is unset, the loop uses 5. Open-Meteo does not use an API key. The machine running the app needs outbound HTTPS access to `geocoding-api.open-meteo.com` and `api.open-meteo.com`.
+`OPENAI_MODEL` must be a model that supports tool calling. `OPENAI_BASE_URL` can point at another OpenAI-compatible endpoint. If `OPENAI_BASE_URL` or `OPENAI_MODEL` is unset, the client uses `https://api.openai.com/v1` and `gpt-4.1-mini`. If `MAX_AGENT_STEPS` is unset, the loop uses 5. Open-Meteo, the frost-date source, and the hardiness-zone source do not use an API key. The machine running the app needs outbound HTTPS access to `geocoding-api.open-meteo.com`, `api.open-meteo.com`, `blissgarden.com`, and `phzmapi.org`.
 
 `OPENAI_API_KEY` must be a key for an account that still has API credits. An earlier live call was rejected with HTTP 429, code `credit_balance_exhausted`. That file is `checkpoint/failed_credit_balance_trace.json`. A later call with the configured key completed. Do not paste the key into the README, the chat, or a trace.
 
@@ -112,13 +113,29 @@ Get-Content .\checkpoint\weather_sample.json
 
 A completed live run has `llm_tool_selection`, `permission_decision`, `tool_result`, and `final_response`, and the forecast numbers in the answer match that tool result.
 
+## Frost dates and hardiness zones
+
+These are separate tools. The application does not choose between them with keyword rules, and it does not turn a zone into a frost date.
+
+`get_frost_dates` copies the NOAA NCEI U.S. Climate Normals for 1991–2020: the 50% probability of the last spring and first fall 32°F freeze. [BlissGarden](https://blissgarden.com/methodology) publishes that statistic for a city or ZIP code and names the NOAA station. This client does not recompute the normals from the NOAA bulk files. The result includes the station id, the requested URL, and the retrieval time.
+
+`get_hardiness_zone` reads the zone only from [phzmapi.org](https://phzmapi.org/), a ZIP listing derived from the 2023 USDA Plant Hardiness Zone Map bulk data published by the PRISM Climate Group. It is not the official USDA map viewer. A city is resolved to a representative ZIP through the BlissGarden place index, and that index's own zone and frost fields are ignored. A ZIP code is sent straight to phzmapi.
+
+Coverage and limitations:
+
+- United States only. Pass a city and state, such as `Poughkeepsie, NY`, or a 5-digit ZIP code.
+- Frost dates are published for many cities, generally those of about 10,000 people or more with a qualifying NOAA station within 50 km, and for ZIP codes the source recognizes. Other places return an error.
+- Hardiness zones cover ZIP codes in the 2023 phzmapi listing, not every ZIP. The zone is for that ZIP area, not one garden bed.
+- The city slug is the place name as written. A different spelling can miss a published city. No date or zone is filled in when the source has no record.
+- Historical frost dates are not a forecast. The hardiness zone is not a frost date.
+
 ## Tests
 
 ```powershell
 python -m unittest discover -s tests -v
 ```
 
-`tests/test_starter.py` covers the original demo loop, permissions, and profile file. `tests/test_weather.py` covers forecast parsing, validation, ambiguous places, service failures, and the trace file. Those weather tests use mocked HTTP responses. They do not call a live model and they do not prove that a particular API key works.
+`tests/test_starter.py` covers the original demo loop, permissions, and profile file. `tests/test_weather.py` covers forecast parsing, validation, ambiguous places, service failures, and the trace file. `tests/test_garden_climate.py` covers frost dates, hardiness zones, unsupported places, and a scripted multi-tool trace. Those tests use mocked HTTP responses. They do not call a live model and they do not prove that a particular API key works.
 
 `python -m eval.run_eval` still scores the scripted demo tools. It is the starter baseline, not the weather evaluation.
 
@@ -126,8 +143,10 @@ python -m unittest discover -s tests -v
 
 - `agent.py`: model, permission, tool, observation loop, and trace assembly
 - `llm_client.py`: scripted demo controller, or the OpenAI-compatible client when `AGENT_MODE=openai`
-- `tools/registry.py`: tool schemas, including `get_weather_forecast`
+- `tools/registry.py`: tool schemas, including the forecast, frost-date, and hardiness-zone tools
 - `tools/weather.py`: Open-Meteo geocoding and forecast calls
+- `tools/frost.py`: historical NOAA frost dates via BlissGarden
+- `tools/hardiness.py`: 2023 USDA hardiness zone via phzmapi
 - `tracing.py`: sanitized JSON trace files
 - `permissions/policy.py`: read-only allow list and the block rule for unknown tools
 - `app.py`: Streamlit interface

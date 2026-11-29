@@ -5,6 +5,8 @@ READ_ONLY_REASONS = {
     "get_assignments": "Read-only sample dataset",
     "get_events": "Read-only sample dataset",
     "get_weather_forecast": "Read-only weather lookup",
+    "get_frost_dates": "Read-only historical frost-date lookup",
+    "get_hardiness_zone": "Read-only hardiness-zone lookup",
 }
 ALLOWED_READ_TOOLS = set(READ_ONLY_REASONS)
 APPROVAL_REQUIRED = {"create_calendar_event", "send_email"}
