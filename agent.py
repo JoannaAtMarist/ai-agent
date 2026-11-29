@@ -11,10 +11,10 @@ import time
 import uuid
 from pathlib import Path
 from typing import Any
-from llm_client import get_model
+from llm_client import get_model, planning_system_prompt
 from mcp_integration.client import MCP_TOOL_NAMES, GardenPlansSession
 from tools.registry import TOOL_SCHEMAS, execute_tool
-from permissions.policy import MEMORY_WRITE_TOOLS, check_tool, propose_memory_change
+from permissions.policy import MEMORY_WRITE_TOOLS, Decision, check_tool, propose_memory_change
 from memory.store import build_turn_context, recall_garden_memory, render_turn_message
 from subagents.garden_planner import run_garden_planner
 from tracing import (
@@ -28,6 +28,24 @@ from tracing import (
 )
 
 
+class _ExecutionBudget:
+    """Shared count of model completions for one run."""
+
+    def __init__(self, total: int):
+        self.total = total
+        self.used = 0
+
+    @property
+    def remaining(self) -> int:
+        return self.total - self.used
+
+    def take(self) -> bool:
+        if self.used >= self.total:
+            return False
+        self.used += 1
+        return True
+
+
 def run_agent(
     prompt: str,
     profile: dict | None = None,
@@ -39,14 +57,27 @@ def run_agent(
     mcp_timeout: float | None = None,
     mcp_server_command: list[str] | None = None,
     mcp_server_env: dict[str, str] | None = None,
+    execution_budget: int | None = None,
+    configuration: str | None = None,
 ) -> dict:
     """Return {answer, trace, stopped_reason, events, trace_id}; bounded tool calls avoid runaway loops."""
-    model = model or get_model()
+    if configuration not in (None, "A", "B"):
+        raise ValueError("configuration must be A or B")
+    if execution_budget is not None and (
+        isinstance(execution_budget, bool) or not isinstance(execution_budget, int) or execution_budget < 1
+    ):
+        raise ValueError("execution_budget must be >= 1")
+    allow_delegation = configuration != "A"
+    if model is None:
+        prompt_text = planning_system_prompt(configuration) if configuration else None
+        model = get_model(system_prompt=prompt_text)
     max_steps = max_steps if max_steps is not None else int(os.getenv("MAX_AGENT_STEPS", "5"))
     if max_steps < 1:
         raise ValueError("max_steps must be >= 1")
     if subagent_max_steps is not None and subagent_max_steps < 1:
         raise ValueError("subagent_max_steps must be >= 1")
+    budget = _ExecutionBudget(execution_budget) if execution_budget is not None else None
+    parent_model_steps = 0
     directory = Path(trace_dir) if trace_dir is not None else Path(os.getenv("TRACE_DIR", "traces"))
     started_at = utc_now()
     trace_id = str(uuid.uuid4())
@@ -78,6 +109,11 @@ def run_agent(
         return _save_run(_run_payload(
             trace_id, started_at, prompt, stopped_reason, completion, answer,
             log.events, trace, pending, max_steps, subagent_max_steps,
+            configuration=configuration,
+            allow_delegation=allow_delegation,
+            execution_budget=None if budget is None else budget.total,
+            parent_model_steps=parent_model_steps,
+            model_steps_used=None if budget is None else budget.used,
         ), directory)
 
     try:
@@ -99,9 +135,30 @@ def run_agent(
             "error": None if context["load_status"] != "corrupted" else "Stored garden notes could not be read. Continuing with empty notes.",
         })
         schemas = [*TOOL_SCHEMAS, *session.offered_schemas]
+        if not allow_delegation:
+            schemas = [
+                item for item in schemas
+                if item.get("function", {}).get("name") != "plan_garden"
+            ]
+        if configuration is not None:
+            log.add({
+                "event": "tools_offered",
+                "timestamp": utc_now(),
+                "configuration": configuration,
+                "allow_delegation": allow_delegation,
+                "execution_budget": None if budget is None else budget.total,
+                "guidance": "garden_planning",
+                "tools": [item.get("function", {}).get("name") for item in schemas],
+            })
         try:
             for step in range(max_steps):
+                if budget is not None and not budget.take():
+                    return finish(
+                        "Agent stopped at the step limit. Increase the limit only after investigating the trace.",
+                        "step_limit",
+                    )
                 reply = model.complete(messages, schemas)
+                parent_model_steps += 1
                 calls = reply.get("tool_calls") or []
                 if not calls:
                     return finish(reply.get("content") or "(No response)", "completed")
@@ -112,6 +169,8 @@ def run_agent(
                     name = call["function"]["name"]
                     arguments, parse_error = _parse_arguments(call)
                     decision = check_tool(name)
+                    if name == "plan_garden" and not allow_delegation:
+                        decision = Decision("denied", "Delegation is unavailable in configuration A")
                     timestamp = utc_now()
                     selection = log.add({
                         "event": "llm_tool_selection",
@@ -175,6 +234,7 @@ def run_agent(
                             step + 1,
                             call.get("id"),
                             subagent_max_steps,
+                            budget,
                         )
                         result = delegated["outcome"]
                         nested_trace = delegated["nested_trace"]
@@ -275,6 +335,11 @@ def run_agent(
                 saved = _save_run(_run_payload(
                     trace_id, started_at, prompt, "error", "error", "The model request failed.",
                     log.events, trace, pending, max_steps, subagent_max_steps,
+                    configuration=configuration,
+                    allow_delegation=allow_delegation,
+                    execution_budget=None if budget is None else budget.total,
+                    parent_model_steps=parent_model_steps,
+                    model_steps_used=None if budget is None else budget.used,
                 ), directory)
             except Exception:
                 saved = None
@@ -286,7 +351,11 @@ def run_agent(
     finally:
         session.close()
 
-def _run_payload(trace_id, started_at, prompt, stopped_reason, completion, answer, events, trace, pending, max_steps, subagent_max_steps) -> dict:
+def _run_payload(
+    trace_id, started_at, prompt, stopped_reason, completion, answer, events, trace, pending,
+    max_steps, subagent_max_steps, *, configuration, allow_delegation, execution_budget,
+    parent_model_steps, model_steps_used,
+) -> dict:
     return {
         "trace_id": trace_id,
         "started_at": started_at,
@@ -297,6 +366,11 @@ def _run_payload(trace_id, started_at, prompt, stopped_reason, completion, answe
         "tool_error_count": count_tool_errors(trace),
         "max_steps": max_steps,
         "subagent_max_steps": subagent_max_steps,
+        "configuration": configuration,
+        "allow_delegation": allow_delegation,
+        "execution_budget": execution_budget,
+        "parent_model_steps": parent_model_steps,
+        "model_steps_used": model_steps_used,
         "answer": answer,
         "events": events,
         "trace": trace,
@@ -304,7 +378,7 @@ def _run_payload(trace_id, started_at, prompt, stopped_reason, completion, answe
     }
 
 
-def _delegate_garden_plan(arguments, model, emit, step, tool_call_id, subagent_max_steps) -> dict:
+def _delegate_garden_plan(arguments, model, emit, step, tool_call_id, subagent_max_steps, execution_budget) -> dict:
     """Start the garden planner, or return an input error without a nested run."""
     if not isinstance(arguments, dict):
         return {"outcome": _plan_input_error("plan_garden arguments must be an object."), "nested_trace": []}
@@ -330,6 +404,7 @@ def _delegate_garden_plan(arguments, model, emit, step, tool_call_id, subagent_m
         emit=emit,
         parent_step=step,
         parent_tool_call_id=tool_call_id,
+        execution_budget=execution_budget,
     )
 
 

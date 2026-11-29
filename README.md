@@ -192,7 +192,7 @@ python -m unittest discover -s tests -v
 
 `tests/test_starter.py` covers the original demo loop, permissions, and profile file. `tests/test_weather.py` covers forecast parsing, validation, ambiguous places, service failures, and the trace file. `tests/test_garden_climate.py` covers frost dates, hardiness zones, unsupported places, and a scripted multi-tool trace. `tests/test_mcp_garden_plans.py` covers the local garden-plan MCP server, including one test that starts the stdio client and server. `tests/test_trace_surface.py` covers trace ids, completion status, redaction, the Windows-compatible plan reader, and session reset. Those tests use mocked HTTP responses where a forecast is involved. They do not call a live model and they do not prove that a particular API key works.
 
-`python -m eval.run_eval` runs the example cases in `eval/examples/cases.json` with scripted models and writes `eval/results/results.json` and `results.csv`. See `eval/README.md` for the case schema, subsets, and `--allow-live`. The example file does not call a live model.
+`python -m eval.run_eval` runs the example cases in `eval/examples/cases.json` with scripted models and writes `eval/results/results.json` and `results.csv`. See `eval/README.md` for the case schema, subsets, and `--allow-live`. The example file does not call a live model. `--configuration A` plans in the main agent and denies delegation. `--configuration B` can delegate to the garden planner. The comparison protocol is `checkpoint/independent_investigation.md`.
 
 ## Project layout
 

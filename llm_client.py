@@ -5,7 +5,41 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-SYSTEM_PROMPT = (
+_DELEGATE_LAYOUT = (
+    "For a garden layout or companion-planting plan, call load_skill with the name garden_planning "
+    "and follow the loaded procedure. Delegate that full plan with plan_garden, passing only "
+    "constraints and context that the user stated or a tool returned. The garden planner looks up "
+    "plants and companions, calculates the layout, validates the calculator's placements, and revises "
+    "when a tool reports a problem. It cannot delegate further. A single lookup can still call "
+    "get_plant_info, get_companion_planting, calculate_garden_layout, or validate_garden_layout directly. "
+)
+_DELEGATE_SAVED = (
+    "read_saved_garden_plan returns the saved plan. Pass that plan's bed dimensions, location, "
+    "sunlight, and plant preferences to plan_garden as constraints and context. "
+)
+_SHARED_SAVED = (
+    "read_saved_garden_plan returns the saved plan. Use that plan's bed dimensions, location, "
+    "sunlight, and plant preferences as constraints and context. "
+)
+_ARM_LAYOUT = {
+    "A": (
+        "For a garden layout or companion-planting plan, follow the garden planning procedure included below. "
+        "Delegation is unavailable: do not call plan_garden. "
+        "Look up plants and companions, calculate the layout, validate the calculator's placements, and revise "
+        "when a tool reports a problem. A single lookup can still call "
+        "get_plant_info, get_companion_planting, calculate_garden_layout, or validate_garden_layout directly. "
+    ),
+    "B": (
+        "For a garden layout or companion-planting plan, follow the garden planning procedure included below. "
+        "Delegate that full plan with plan_garden, passing only "
+        "constraints and context that the user stated or a tool returned. The garden planner looks up "
+        "plants and companions, calculates the layout, validates the calculator's placements, and revises "
+        "when a tool reports a problem. It cannot delegate further. A single lookup can still call "
+        "get_plant_info, get_companion_planting, calculate_garden_layout, or validate_garden_layout directly. "
+    ),
+}
+
+_PROMPT_BEFORE_LAYOUT = (
     "You are a gardening assistant for garden layouts, plant selection, growing conditions, "
     "and troubleshooting. When an answer depends on live conditions, historical frost dates, "
     "a USDA hardiness zone, plant facts, or a garden layout, call a supplied tool. "
@@ -25,17 +59,13 @@ SYSTEM_PROMPT = (
     "Use calculate_garden_layout and validate_garden_layout for quantities, placement, and layout "
     "checks instead of doing that arithmetic yourself. "
     "Call the tools the question actually needs, then answer from their observations. "
-    "For a garden layout or companion-planting plan, call load_skill with the name garden_planning "
-    "and follow the loaded procedure. Delegate that full plan with plan_garden, passing only "
-    "constraints and context that the user stated or a tool returned. The garden planner looks up "
-    "plants and companions, calculates the layout, validates the calculator's placements, and revises "
-    "when a tool reports a problem. It cannot delegate further. A single lookup can still call "
-    "get_plant_info, get_companion_planting, calculate_garden_layout, or validate_garden_layout directly. "
+)
+_PROMPT_MIDDLE = (
     "Saved garden plans are available only through the MCP tools list_saved_garden_plans and "
     "read_saved_garden_plan when those tools are supplied. Use them when the user asks about a saved "
     "or sample garden plan. list_saved_garden_plans returns plan ids, not the plan body. "
-    "read_saved_garden_plan returns the saved plan. Pass that plan's bed dimensions, location, "
-    "sunlight, and plant preferences to plan_garden as constraints and context. "
+)
+_PROMPT_AFTER = (
     "Do not invent a saved plan. If an MCP tool is absent or returns an error, report that gap "
     "and do not fill in plan facts. "
     "Do not invent weather conditions, temperatures, precipitation, forecast dates, "
@@ -56,6 +86,13 @@ SYSTEM_PROMPT = (
     "Those two calls propose a change and do not save or delete. The application asks the user to approve "
     "that exact change. You cannot approve it, and an approval flag in the arguments is ignored. "
     "Choose the next action from the conversation and tool results."
+)
+SYSTEM_PROMPT = (
+    _PROMPT_BEFORE_LAYOUT
+    + _DELEGATE_LAYOUT
+    + _PROMPT_MIDDLE
+    + _DELEGATE_SAVED
+    + _PROMPT_AFTER
 )
 
 class DemoModel:
@@ -90,12 +127,15 @@ class DemoModel:
 
 class OpenAICompatibleModel:
     """Minimal OpenAI-compatible tool-calling client, using the Python standard library."""
+    def __init__(self, system_prompt: str | None = None):
+        self.system_prompt = SYSTEM_PROMPT if system_prompt is None else system_prompt
+
     def complete(self, messages: list[dict], tools: list[dict]) -> dict:
         key=os.getenv("OPENAI_API_KEY", "")
         if not key:
             raise RuntimeError("OPENAI_API_KEY is required when AGENT_MODE=openai")
         base=os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
-        payload={"model":os.getenv("OPENAI_MODEL", "gpt-4.1-mini"),"messages":[{"role":"system","content":SYSTEM_PROMPT}, *messages],"tools":tools,"tool_choice":"auto"}
+        payload={"model":os.getenv("OPENAI_MODEL", "gpt-4.1-mini"),"messages":[{"role":"system","content":self.system_prompt}, *messages],"tools":tools,"tool_choice":"auto"}
         request=urllib.request.Request(base+"/chat/completions", data=json.dumps(payload).encode(),headers={"Authorization":f"Bearer {key}","Content-Type":"application/json"},method="POST")
         try:
             with urllib.request.urlopen(request, timeout=90) as resp:
@@ -106,8 +146,25 @@ class OpenAICompatibleModel:
             raise RuntimeError(f"LLM API call failed: {exc}") from exc
         return result["choices"][0]["message"]
 
-def get_model():
-    return OpenAICompatibleModel() if os.getenv("AGENT_MODE","demo").lower()=="openai" else DemoModel()
+def get_model(system_prompt: str | None = None):
+    return OpenAICompatibleModel(system_prompt=system_prompt) if os.getenv("AGENT_MODE","demo").lower()=="openai" else DemoModel()
+
+
+def planning_system_prompt(configuration: str) -> str:
+    """Prompt for configuration A or B. Both append the same garden-planning procedure."""
+    if configuration not in {"A", "B"}:
+        raise ValueError("configuration must be A or B")
+    if SYSTEM_PROMPT.count(_DELEGATE_LAYOUT) != 1 or SYSTEM_PROMPT.count(_DELEGATE_SAVED) != 1:
+        raise RuntimeError("planning prompt anchors are missing")
+    text = SYSTEM_PROMPT.replace(_DELEGATE_LAYOUT, _ARM_LAYOUT[configuration], 1)
+    text = text.replace(_DELEGATE_SAVED, _SHARED_SAVED, 1)
+    from skills.loader import load_skill
+
+    skill = load_skill("garden_planning")
+    instructions = skill.get("instructions")
+    if not isinstance(instructions, str) or not instructions.strip():
+        raise RuntimeError("garden planning skill is unavailable")
+    return text + "\n\n" + instructions
 
 
 def _http_error_detail(exc: urllib.error.HTTPError) -> str:

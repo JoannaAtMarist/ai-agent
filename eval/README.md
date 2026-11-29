@@ -15,6 +15,8 @@ python -m eval.run_eval --case parent-step-limit --case weather-http-failure
 python -m eval.run_eval --category mcp_failure
 python -m eval.run_eval --cases path/to/cases.json --out-dir eval/results
 python -m eval.run_eval --cases path/to/cases.json --allow-live
+python -m eval.run_eval --cases path/to/cases.json --configuration A --out-dir eval/results/config-a
+python -m eval.run_eval --cases path/to/cases.json --configuration B --out-dir eval/results/config-b
 ```
 
 `--case` and `--category` can be repeated. When both are set, a case must match an id and a category. The default case file is `eval/examples/cases.json`. The default output directory is `eval/results/`.
@@ -86,7 +88,9 @@ Required case fields are `id`, `category`, `input`, `conditions`, `expected_beha
 | `llm: mock` | Uses `DemoModel` or the scripted responses. Does not call `get_model`. |
 | `llm: real` | Calls the configured model only with `--allow-live` and `AGENT_MODE=openai`. Otherwise the row is `skipped`. |
 | `max_steps` | Parent loop limit passed to `run_agent`. Omitted uses the agent default. Integer `>= 1`. |
-| `subagent_max_steps` | Garden planner limit. Omitted leaves the planner default. |
+| `subagent_max_steps` | Garden planner limit. Omitted leaves the planner default. Under configuration A or B, an omitted value does not add a second ceiling: the planner cap becomes the shared execution budget. |
+| `execution_budget` | Shared maximum of parent and nested model calls. Integer `>= 1`. |
+| `configuration` | `A` or `B`. Omitted keeps the current agent: delegation stays available and the parent and planner caps stay separate. |
 | `memory` | Profile dict for this case only. Omitted means an empty profile. The runner does not read or write `data/profile.json`. |
 | `tool_failures` | Named non-MCP tools return `{"error", "message"}` and the real tool is not called. A string value is the error code. |
 | `mcp.mode: isolated` | Starts the real garden-plan server with `plans/<case_id>/`. `plans` entries are written only there. |
@@ -94,6 +98,19 @@ Required case fields are `id`, `category`, `input`, `conditions`, `expected_beha
 | `mcp.mode: fault` | Starts `tests/mcp_fault_server.py`. `fault` is `malformed` or `timeout`. `timeout_seconds` sets the client wait. |
 
 `list_saved_garden_plans` and `read_saved_garden_plan` are controlled with `mcp`, not `tool_failures`. Every mode points the MCP client at the case plan directory, so `GARDEN_PLANS_DIR` and `data/garden_plans/` are not the directory for that run. Memory writes stay proposals. This runner does not approve them.
+
+## Planning configurations
+
+`--configuration A` or `B` overrides `conditions.configuration` for every selected case. Use a separate `--out-dir` for each arm.
+
+| Configuration | Delegation | Who plans |
+| --- | --- | --- |
+| `A` | `plan_garden` is omitted from the tool list and denied if the model calls it | The main agent, with the garden-planning procedure in its prompt |
+| `B` | `plan_garden` is offered and may run the garden planner | The garden planner, with the same procedure |
+
+Both arms keep the gardening tools, plant catalog, validation tool, and `garden_planning` skill text. When either arm is selected, parent and nested model calls share one ceiling. That ceiling is `execution_budget` when it is set. Otherwise it is the parent cap plus the planner cap, and the historical parent cap is not applied again. `subagent_max_steps`, when set, still limits one delegation. Model, input, memory, and catalog data come from the same case. The procedure and the differences that remain are in `checkpoint/independent_investigation.md`.
+
+Each result row records `configuration`, `execution_budget`, `completion`, `investigation.validation_outcome`, `constraint_violations`, `unresolved_constraints`, `parent_tool_calls`, `nested_tool_calls`, `parent_model_steps`, `subagent_model_steps`, `model_steps`, `tool_errors`, `revised`, `delegated`, `delegation_denied_count`, and `duration_ms`. `step_count` remains the parent model-step count. `feasible` is true when the latest validation accepted the calculator layout. The runner does not score whether another valid layout would have been better.
 
 ## Objective checks
 
@@ -103,7 +120,7 @@ Each check is exact. A case with an empty objective list is `unjudged` and does 
 | --- | --- | --- |
 | `completion_equals` | `value` | Run completion status |
 | `stopped_reason_equals` | `value` | Loop stop reason |
-| `step_count_equals` | `value` | Model rounds used. A finished reply counts the final round. A step limit counts `max_steps`. |
+| `step_count_equals` | `value` | Parent model calls. A finished reply includes the closing call. Nested planner calls are `subagent_model_steps`. |
 | `tool_error_count_equals` | `value` | Parent and nested tool results that carry an error |
 | `pending_approval_count_equals` | `value` | Memory proposals left unapproved |
 | `mcp_discovery_equals` | `value` | Discovery status, `ok` or `error` |
@@ -128,5 +145,7 @@ Each row records `llm_mode` (`mock` or `real`), `model_name`, `ran`, `input`, `a
 - Subjective wording is never graded.
 - Injected tool failures are synthetic `{error, message}` objects. They do not open a socket and they do not reproduce a live service body.
 - MCP `fault` and `unavailable` use a separate server process or a missing command. They do not change the production plan files.
-- One script feeds the parent and the garden planner. The file does not describe experiment arms, baselines, or model matrices.
+- One script feeds the parent and the garden planner. A mock script demonstrates the gates and the recorded metrics. It does not answer whether a live model plans better with delegation.
+- Configuration A or B shares one model-step ceiling. A run that omits configuration still gives every delegation its own planner cap on top of the parent cap.
+- The example file is not arm A or arm B.
 - Real cases are skipped unless `--allow-live` is present. The example file has none.

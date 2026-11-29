@@ -17,6 +17,7 @@ from typing import Any, Callable, Iterator
 
 from agent import run_agent
 from llm_client import DemoModel
+from subagents.garden_planner import planner_step_limit, summarize_planning_records
 from tracing import result_error, utc_now
 
 EXAMPLE_CASES = Path(__file__).resolve().parent / "examples" / "cases.json"
@@ -30,7 +31,9 @@ SUITE_KEYS = frozenset({"suite", "description", "cases"})
 CASE_KEYS = frozenset({"id", "category", "input", "conditions", "expected_behavior", "criteria"})
 CONDITION_KEYS = frozenset({
     "llm", "mock", "max_steps", "subagent_max_steps", "memory", "tool_failures", "mcp",
+    "configuration", "execution_budget",
 })
+CONFIGURATIONS = frozenset({"A", "B"})
 MCP_KEYS = frozenset({"mode", "fault", "timeout_seconds", "plans"})
 PLAN_KEYS = frozenset({"id", "body"})
 CRITERIA_KEYS = frozenset({"objective", "subjective"})
@@ -55,6 +58,18 @@ CSV_FIELDS = (
     "run_error",
     "input",
     "actual_response",
+    "configuration",
+    "execution_budget",
+    "parent_model_steps",
+    "subagent_model_steps",
+    "model_steps",
+    "delegated",
+    "delegation_denied_count",
+    "revised",
+    "validation_valid",
+    "feasible",
+    "constraint_violation_count",
+    "unresolved_constraint_count",
 )
 CHECK_FIELDS = {
     "completion_equals": frozenset({"value"}),
@@ -101,6 +116,7 @@ def run_suite(
     categories: list[str] | None = None,
     out_dir: str | Path | None = None,
     allow_live: bool = False,
+    configuration: str | None = None,
 ) -> dict[str, Any]:
     """Run the selected cases and write results.json and results.csv."""
     file = Path(path)
@@ -113,6 +129,7 @@ def run_suite(
         categories=categories,
         out_dir=destination,
         allow_live=allow_live,
+        configuration=configuration,
     )
 
 
@@ -124,17 +141,21 @@ def execute_suite(
     case_ids: list[str] | None = None,
     categories: list[str] | None = None,
     allow_live: bool = False,
+    configuration: str | None = None,
 ) -> dict[str, Any]:
     """Run an already validated suite. Writes the two report files under out_dir."""
+    if configuration is not None and configuration not in CONFIGURATIONS:
+        raise EvalError("configuration must be A or B")
     selected = select_cases(suite["cases"], case_ids=case_ids, categories=categories)
     destination = Path(out_dir)
     started = utc_now()
     rows = []
     for case in selected:
+        selected_case = _with_configuration(case, configuration)
         try:
-            rows.append(_run_case(case, destination, allow_live=allow_live))
+            rows.append(_run_case(selected_case, destination, allow_live=allow_live))
         except Exception as exc:
-            rows.append(_error_row(case, f"{type(exc).__name__}: {exc}"))
+            rows.append(_error_row(selected_case, f"{type(exc).__name__}: {exc}"))
     report = {
         "schema_version": 1,
         "suite": suite["suite"],
@@ -143,6 +164,7 @@ def execute_suite(
         "started_at": started,
         "finished_at": utc_now(),
         "allow_live": bool(allow_live),
+        "configuration": configuration,
         "counts": _counts(rows),
         "human_review_pending": sum(1 for row in rows if row["human_review"] == "pending"),
         "results": rows,
@@ -217,6 +239,12 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Call the configured model for cases with llm set to real",
     )
+    parser.add_argument(
+        "--configuration",
+        choices=("A", "B"),
+        default=None,
+        help="A: direct planning, delegation denied. B: delegation available. Overrides the case field.",
+    )
     args = parser.parse_args(argv)
     try:
         report = run_suite(
@@ -225,6 +253,7 @@ def main(argv: list[str] | None = None) -> int:
             categories=args.category,
             out_dir=args.out_dir,
             allow_live=args.allow_live,
+            configuration=args.configuration,
         )
     except EvalError as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -236,7 +265,8 @@ def main(argv: list[str] | None = None) -> int:
         "objective "
         f"pass={counts['pass']} fail={counts['fail']} unjudged={counts['unjudged']} "
         f"skipped={counts['skipped']} error={counts['error']} "
-        f"human_review_pending={report['human_review_pending']}"
+        f"human_review_pending={report['human_review_pending']} "
+        f"configuration={report.get('configuration') or 'case'}"
     )
     print(f"wrote {args.out_dir / 'results.json'}")
     print(f"wrote {args.out_dir / 'results.csv'}")
@@ -312,6 +342,9 @@ def _validate_conditions(raw: Any, where: str) -> dict[str, Any]:
         raise EvalError(f"{where}.conditions.memory must be an object")
     failures = _validate_failures(raw.get("tool_failures", {}), where)
     mcp = _validate_mcp(raw.get("mcp", {"mode": "isolated"}), where)
+    configuration = raw.get("configuration")
+    if configuration is not None and configuration not in CONFIGURATIONS:
+        raise EvalError(f"{where}.conditions.configuration must be A or B")
     return {
         "llm": llm,
         "mock": mock_spec,
@@ -320,6 +353,11 @@ def _validate_conditions(raw: Any, where: str) -> dict[str, Any]:
             raw.get("subagent_max_steps"),
             f"{where}.conditions.subagent_max_steps",
         ),
+        "execution_budget": _optional_limit(
+            raw.get("execution_budget"),
+            f"{where}.conditions.execution_budget",
+        ),
+        "configuration": configuration,
         "memory": copy.deepcopy(memory),
         "tool_failures": failures,
         "mcp": mcp,
@@ -491,6 +529,7 @@ def _validate_check(spec: Any, where: str) -> dict[str, Any]:
 
 def _run_case(case: dict[str, Any], out_dir: Path, *, allow_live: bool) -> dict[str, Any]:
     conditions = case["conditions"]
+    applied = _apply_configuration(conditions)
     llm = conditions["llm"]
     if llm == "real" and not allow_live:
         return _finish_row(
@@ -500,6 +539,7 @@ def _run_case(case: dict[str, Any], out_dir: Path, *, allow_live: bool) -> dict[
             ran=False,
             objective_result="skipped",
             run_error="Live LLM run skipped. Pass --allow-live to call the configured model.",
+            applied=applied,
         )
     if llm == "real":
         import os
@@ -511,6 +551,7 @@ def _run_case(case: dict[str, Any], out_dir: Path, *, allow_live: bool) -> dict[
                 ran=False,
                 objective_result="error",
                 run_error="Real LLM runs require AGENT_MODE=openai.",
+                applied=applied,
             )
         model = None
         model_name = _configured_model_name()
@@ -528,8 +569,10 @@ def _run_case(case: dict[str, Any], out_dir: Path, *, allow_live: bool) -> dict[
                 case["input"],
                 profile=copy.deepcopy(conditions["memory"]),
                 model=model,
-                max_steps=conditions["max_steps"],
-                subagent_max_steps=conditions["subagent_max_steps"],
+                max_steps=applied["max_steps"],
+                subagent_max_steps=applied["subagent_max_steps"],
+                execution_budget=applied["execution_budget"],
+                configuration=applied["configuration"],
                 trace_dir=out_dir / "traces",
                 **mcp_kwargs,
             )
@@ -545,6 +588,7 @@ def _run_case(case: dict[str, Any], out_dir: Path, *, allow_live: bool) -> dict[
         result=result,
         duration_ms=duration_ms,
         run_error=run_error,
+        applied=applied,
     )
 
 
@@ -556,12 +600,13 @@ def _row_from_run(
     result: dict[str, Any] | None,
     duration_ms: float,
     run_error: str | None,
+    applied: dict[str, Any],
 ) -> dict[str, Any]:
     payload = result or {}
     trace = payload.get("trace") if isinstance(payload.get("trace"), list) else []
     events = payload.get("events") if isinstance(payload.get("events"), list) else []
     pending = payload.get("pending_approvals") if isinstance(payload.get("pending_approvals"), list) else []
-    row = _base_row(case, llm_mode=llm_mode, model_name=model_name, ran=result is not None)
+    row = _base_row(case, llm_mode=llm_mode, model_name=model_name, ran=result is not None, applied=applied)
     row.update({
         "actual_response": payload.get("answer"),
         "trace_id": payload.get("trace_id"),
@@ -571,7 +616,7 @@ def _row_from_run(
         "tool_errors": _collect_tool_errors(trace),
         "tool_error_count": len(_collect_tool_errors(trace)),
         "duration_ms": duration_ms,
-        "step_count": _step_count(payload) if result is not None else None,
+        "step_count": _parent_model_steps(payload) if result is not None else None,
         "max_steps": payload.get("max_steps"),
         "subagent_max_steps": payload.get("subagent_max_steps"),
         "pending_approval_count": len(pending),
@@ -590,6 +635,10 @@ def _row_from_run(
         checks, objective = _grade(row, case["criteria"]["objective"])
         row["objective_checks"] = checks
         row["objective_result"] = objective
+    if result is not None:
+        _attach_investigation(row, trace, events, applied, duration_ms)
+    else:
+        row["investigation"]["duration_ms"] = duration_ms
     row.pop("_trace", None)
     row.pop("_events", None)
     return row
@@ -603,17 +652,28 @@ def _finish_row(
     ran: bool,
     objective_result: str,
     run_error: str | None,
+    applied: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    row = _base_row(case, llm_mode=llm_mode, model_name=model_name, ran=ran)
+    if applied is None:
+        applied = _apply_configuration(case["conditions"])
+    row = _base_row(case, llm_mode=llm_mode, model_name=model_name, ran=ran, applied=applied)
     row["objective_result"] = objective_result
     row["objective_checks"] = []
     row["run_error"] = run_error
     return row
 
 
-def _base_row(case: dict[str, Any], *, llm_mode: str, model_name: str | None, ran: bool) -> dict[str, Any]:
+def _base_row(
+    case: dict[str, Any],
+    *,
+    llm_mode: str,
+    model_name: str | None,
+    ran: bool,
+    applied: dict[str, Any],
+) -> dict[str, Any]:
     conditions = case["conditions"]
     subjective = [{"criterion": note, "judgment": None} for note in case["criteria"]["subjective"]]
+    investigation = _empty_investigation(applied)
     return {
         "case_id": case["id"],
         "category": case["category"],
@@ -635,10 +695,31 @@ def _base_row(case: dict[str, Any], *, llm_mode: str, model_name: str | None, ra
         "subagent_max_steps": conditions["subagent_max_steps"],
         "pending_approval_count": None,
         "parent_tools": [],
+        "configuration": applied["configuration"],
+        "execution_budget": applied["execution_budget"],
+        "budget_source": applied["budget_source"],
+        "parent_model_steps": None,
+        "subagent_model_steps": None,
+        "model_steps": None,
+        "delegated": False,
+        "delegation_denied_count": 0,
+        "revised": None,
+        "validation_valid": None,
+        "feasible": None,
+        "constraint_violation_count": 0,
+        "unresolved_constraint_count": 0,
+        "investigation": investigation,
         "conditions_applied": {
             "llm": llm_mode,
+            "configuration": applied["configuration"],
             "max_steps": conditions["max_steps"],
             "subagent_max_steps": conditions["subagent_max_steps"],
+            "execution_budget": conditions["execution_budget"],
+            "applied_parent_step_cap": applied["max_steps"],
+            "applied_planner_step_cap": applied["subagent_max_steps"],
+            "applied_execution_budget": applied["execution_budget"],
+            "budget_source": applied["budget_source"],
+            "guidance": "garden_planning" if applied["configuration"] else None,
             "memory_fields": sorted(conditions["memory"].keys()),
             "tool_failures": sorted(conditions["tool_failures"].keys()),
             "mcp_mode": conditions["mcp"]["mode"],
@@ -923,6 +1004,13 @@ def _iter_records(trace: list) -> Iterator[dict]:
                 yield stamped
 
 
+def _parent_model_steps(result: dict[str, Any]) -> int:
+    recorded = result.get("parent_model_steps")
+    if isinstance(recorded, int):
+        return recorded
+    return _step_count(result)
+
+
 def _step_count(result: dict[str, Any]) -> int:
     steps = [
         item["step"]
@@ -964,13 +1052,216 @@ def _format_errors(errors: list[dict[str, Any]]) -> str:
 
 def _format_line(row: dict[str, Any]) -> str:
     duration = "-" if row["duration_ms"] is None else row["duration_ms"]
-    steps = "-" if row["step_count"] is None else row["step_count"]
+    steps = "-" if row.get("model_steps") is None else row["model_steps"]
     trace = row["trace_id"] or "-"
+    configuration = row.get("configuration") or "-"
     return (
         f"{row['case_id']}  objective={row['objective_result']}  human={row['human_review']}  "
         f"completion={row['completion'] or '-'}  llm={row['llm_mode']}  "
-        f"duration_ms={duration}  steps={steps}  trace={trace}"
+        f"configuration={configuration}  duration_ms={duration}  model_steps={steps}  trace={trace}"
     )
+
+
+def _with_configuration(case: dict[str, Any], configuration: str | None) -> dict[str, Any]:
+    if configuration is None:
+        return case
+    copied = copy.deepcopy(case)
+    copied["conditions"]["configuration"] = configuration
+    return copied
+
+
+def _default_parent_steps() -> int:
+    import os
+    return int(os.getenv("MAX_AGENT_STEPS", "5"))
+
+
+def _apply_configuration(conditions: dict[str, Any]) -> dict[str, Any]:
+    """Resolve the shared model-step ceiling for configurations A and B."""
+    configuration = conditions.get("configuration")
+    requested_budget = conditions.get("execution_budget")
+    if configuration is None:
+        return {
+            "configuration": None,
+            "max_steps": conditions.get("max_steps"),
+            "subagent_max_steps": conditions.get("subagent_max_steps"),
+            "execution_budget": requested_budget,
+            "budget_source": "execution_budget" if requested_budget is not None else None,
+        }
+    if requested_budget is not None:
+        ceiling = requested_budget
+        source = "execution_budget"
+    else:
+        parent = conditions["max_steps"] if conditions.get("max_steps") is not None else _default_parent_steps()
+        planner = (
+            conditions["subagent_max_steps"]
+            if conditions.get("subagent_max_steps") is not None
+            else planner_step_limit(None)
+        )
+        ceiling = parent + planner
+        source = "parent_cap_plus_planner_cap"
+    planner_cap = conditions["subagent_max_steps"] if conditions.get("subagent_max_steps") is not None else ceiling
+    return {
+        "configuration": configuration,
+        "max_steps": ceiling,
+        "subagent_max_steps": planner_cap,
+        "execution_budget": ceiling,
+        "budget_source": source,
+    }
+
+
+def _empty_investigation(applied: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "configuration": applied["configuration"],
+        "execution_budget": applied["execution_budget"],
+        "budget_source": applied["budget_source"],
+        "task_completion": None,
+        "validation_outcome": {
+            "present": False,
+            "valid": None,
+            "calculator_layout_match": None,
+            "error": None,
+            "feasible": None,
+        },
+        "constraint_violations": [],
+        "unresolved_constraints": [],
+        "parent_tool_calls": [],
+        "nested_tool_calls": [],
+        "parent_model_steps": None,
+        "subagent_model_steps": None,
+        "model_steps": None,
+        "tool_errors": [],
+        "revised": None,
+        "delegated": False,
+        "delegation_denied_count": 0,
+        "duration_ms": None,
+        "tools_offered": [],
+        "guidance": "garden_planning" if applied["configuration"] else None,
+    }
+
+
+def _attach_investigation(
+    row: dict[str, Any],
+    trace: list,
+    events: list,
+    applied: dict[str, Any],
+    duration_ms: float,
+) -> None:
+    parent_steps = row.get("step_count")
+    subagent_steps = 0
+    nested_calls = []
+    parent_calls = []
+    delegated = False
+    denied = 0
+    for item in trace:
+        if not isinstance(item, dict):
+            continue
+        parent_calls.append(_call_record(item, nested=False))
+        if item.get("tool") != "plan_garden":
+            continue
+        if item.get("permission") == "denied":
+            denied += 1
+        outcome = item.get("result") if isinstance(item.get("result"), dict) else {}
+        used = outcome.get("steps_used")
+        if isinstance(used, int):
+            subagent_steps += used
+        for nested in item.get("nested_trace") or []:
+            if isinstance(nested, dict):
+                nested_calls.append(_call_record(nested, nested=True))
+    for event in events:
+        if isinstance(event, dict) and event.get("event") == "subagent_handoff":
+            delegated = True
+    records, constraints = _planning_records(trace)
+    summary = summarize_planning_records(records, constraints)
+    validation = summary.get("validation")
+    violations = []
+    if isinstance(validation, dict):
+        for item in validation.get("violations") or []:
+            if isinstance(item, dict) and isinstance(item.get("message"), str):
+                violations.append(item["message"])
+            elif isinstance(item, str) and item:
+                violations.append(item)
+    match = summary.get("validation_used_calculator_layout")
+    feasible = bool(
+        isinstance(validation, dict)
+        and validation.get("valid") is True
+        and not validation.get("error")
+        and match is True
+    )
+    tools_offered = []
+    for event in events:
+        if isinstance(event, dict) and event.get("event") == "tools_offered":
+            tools_offered = [name for name in event.get("tools") or [] if isinstance(name, str)]
+    unresolved = list(summary.get("unresolved_constraints") or [])
+    model_steps = None if parent_steps is None else parent_steps + subagent_steps
+    investigation = {
+        "configuration": applied["configuration"],
+        "execution_budget": applied["execution_budget"],
+        "budget_source": applied["budget_source"],
+        "task_completion": row.get("completion"),
+        "validation_outcome": {
+            "present": isinstance(validation, dict),
+            "valid": validation.get("valid") if isinstance(validation, dict) else None,
+            "calculator_layout_match": match,
+            "error": result_error(validation) if isinstance(validation, dict) else None,
+            "feasible": feasible,
+        },
+        "constraint_violations": violations,
+        "unresolved_constraints": unresolved,
+        "parent_tool_calls": parent_calls,
+        "nested_tool_calls": nested_calls,
+        "parent_model_steps": parent_steps,
+        "subagent_model_steps": subagent_steps,
+        "model_steps": model_steps,
+        "tool_errors": row.get("tool_errors") or [],
+        "revised": bool(summary.get("revised")),
+        "delegated": delegated,
+        "delegation_denied_count": denied,
+        "duration_ms": duration_ms,
+        "tools_offered": tools_offered,
+        "guidance": "garden_planning" if applied["configuration"] else None,
+    }
+    row["investigation"] = investigation
+    row["parent_model_steps"] = parent_steps
+    row["subagent_model_steps"] = subagent_steps
+    row["model_steps"] = model_steps
+    row["delegated"] = delegated
+    row["delegation_denied_count"] = denied
+    row["revised"] = investigation["revised"]
+    row["validation_valid"] = investigation["validation_outcome"]["valid"]
+    row["feasible"] = feasible
+    row["constraint_violation_count"] = len(violations)
+    row["unresolved_constraint_count"] = len(unresolved)
+
+
+def _planning_records(trace: list) -> tuple[list[dict], dict]:
+    records = []
+    constraints: dict = {}
+    for item in trace:
+        if not isinstance(item, dict):
+            continue
+        if item.get("tool") == "plan_garden":
+            if item.get("permission") == "allowed":
+                arguments = item.get("arguments")
+                if isinstance(arguments, dict) and isinstance(arguments.get("constraints"), dict):
+                    constraints = arguments["constraints"]
+            for nested in item.get("nested_trace") or []:
+                if isinstance(nested, dict):
+                    records.append(nested)
+            continue
+        records.append(item)
+    return records, constraints
+
+
+def _call_record(item: dict, *, nested: bool) -> dict[str, Any]:
+    return {
+        "tool": item.get("tool"),
+        "step": item.get("step"),
+        "parent_step": item.get("parent_step") if nested else None,
+        "permission": item.get("permission"),
+        "permission_reason": item.get("permission_reason"),
+        "error": result_error(item.get("result")),
+        "nested": nested,
+    }
 
 
 def _configured_model_name() -> str:

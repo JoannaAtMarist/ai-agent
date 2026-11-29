@@ -114,6 +114,7 @@ def run_garden_planner(
     emit: Callable[[dict], dict] | None = None,
     parent_step: int | None = None,
     parent_tool_call_id: str | None = None,
+    execution_budget: Any = None,
 ) -> dict:
     """Run one bounded planning loop. Returns outcome, nested_trace, and events."""
     global _DELEGATION_DEPTH
@@ -136,6 +137,7 @@ def run_garden_planner(
             emit=emit,
             parent_step=parent_step,
             parent_tool_call_id=parent_tool_call_id,
+            execution_budget=execution_budget,
         )
     finally:
         _DELEGATION_DEPTH -= 1
@@ -152,10 +154,13 @@ def _run(
     emit: Callable[[dict], dict] | None,
     parent_step: int | None,
     parent_tool_call_id: str | None,
+    execution_budget: Any,
 ) -> dict:
     from llm_client import get_model
 
     limit = planner_step_limit(max_steps)
+    if execution_budget is not None:
+        limit = min(limit, execution_budget.remaining)
     model = model or get_model()
     local_log = TraceLog(trace_id="planner")
     events: list[dict] = [] if emit is not None else local_log.events
@@ -224,6 +229,10 @@ def _run(
     summary = "Garden planner stopped at the step limit."
     try:
         for step in range(limit):
+            if execution_budget is not None and not execution_budget.take():
+                stopped = "step_limit"
+                summary = "Garden planner stopped at the step limit."
+                break
             reply = model.complete(messages, tools)
             steps_used = step + 1
             calls = reply.get("tool_calls") or []
@@ -428,6 +437,27 @@ def _package(constraints, nested, stopped, summary, steps_used, last_layout) -> 
     )
     outcome["completion"] = classify_planner(stopped, nested, validation, match)
     return outcome
+
+
+def summarize_planning_records(records: list[dict], constraints: dict | None = None) -> dict:
+    """Validation and unresolved constraints for parent or nested tool records."""
+    last_layout = None
+    usable = [item for item in records if isinstance(item, dict)]
+    for item in usable:
+        if item.get("tool") != "calculate_garden_layout" or item.get("permission") != "allowed":
+            continue
+        result = item.get("result")
+        if isinstance(result, dict) and result.get("ok"):
+            last_layout = result
+    packaged = _package(constraints or {}, usable, "completed", "", 0, last_layout)
+    validation = packaged.get("validation")
+    return {
+        "validation": validation,
+        "unresolved_constraints": list(packaged.get("unresolved_constraints") or []),
+        "revised": bool(packaged.get("revised")),
+        "validation_used_calculator_layout": packaged.get("validation_used_calculator_layout"),
+        "limitations": list(packaged.get("limitations") or []),
+    }
 
 
 def _outcome(**fields) -> dict:
