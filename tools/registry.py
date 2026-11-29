@@ -5,6 +5,8 @@ here so the model can select them.
 """
 from typing import Any
 from tools.frost import get_frost_dates
+from tools.garden_layout import calculate_garden_layout, validate_garden_layout
+from tools.garden_plants import get_companion_planting, get_plant_info
 from tools.hardiness import get_hardiness_zone
 from tools.weather import get_weather_forecast
 
@@ -103,6 +105,162 @@ TOOL_SCHEMAS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_plant_info",
+            "description": (
+                "Look up spacing, sunlight, planting considerations, and hardiness notes for one "
+                "vegetable or herb in the local catalog. Spacing is in inches. Hardiness zones are "
+                "omitted for these annual crops because zones are about perennial survival. "
+                "Does not invent a plant, a spacing, or a sunlight hour count that is not recorded."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "plant": {
+                        "type": "string",
+                        "description": "Common name, such as 'lettuce', 'bush bean', or 'basil'.",
+                    },
+                },
+                "required": ["plant"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_companion_planting",
+            "description": (
+                "Look up recorded companion-planting relationships for one plant, or for one pair. "
+                "Supported findings are kept separate from traditional or uncertain claims. "
+                "Traditional and uncertain claims are not mandatory constraints. "
+                "A missing pair is not a neutral or harmful relationship. Does not invent pairings."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "plant": {
+                        "type": "string",
+                        "description": "First plant, such as 'carrot'.",
+                    },
+                    "other": {
+                        "type": "string",
+                        "description": "Optional second plant. Omit to return every recorded relationship for the first plant.",
+                    },
+                },
+                "required": ["plant"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "calculate_garden_layout",
+            "description": (
+                "Calculate how many plants fit in a rectangular bed and where their centers go. "
+                "Uses catalog spacing in inches. Length runs along the rows and width runs across them. "
+                "Pass dimensions in feet or inches, such as '8 ft' or '4 ft 6 in'. "
+                "If quantity is omitted for the only crop, the bed is filled. If quantity is omitted "
+                "in a mixed bed, one row of that crop is placed. "
+                "Returns an error for an unknown plant, missing spacing, an invalid dimension, or a crop that does not fit. "
+                "Does not check sunlight or companion rules, and does not invent arithmetic."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "bed": {
+                        "type": "object",
+                        "description": "Rectangle with length and width in feet or inches.",
+                        "properties": {
+                            "length": {
+                                "type": "string",
+                                "description": "Bed length parallel to the rows, such as '8 ft' or '96 in'.",
+                            },
+                            "width": {
+                                "type": "string",
+                                "description": "Bed width across the rows, such as '4 ft'.",
+                            },
+                            "sunlight": {
+                                "type": "string",
+                                "description": "Optional. Not used in the arithmetic. full_sun, partial_sun, partial_shade, shade, or hours.",
+                            },
+                        },
+                        "required": ["length", "width"],
+                        "additionalProperties": False,
+                    },
+                    "plants": {
+                        "type": "array",
+                        "description": "Crops in row order, from one side of the width to the other.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "plant": {"type": "string"},
+                                "quantity": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "description": "Optional plant count. Omit to fill a one-crop bed or to place one row in a mixed bed.",
+                                },
+                            },
+                            "required": ["plant"],
+                            "additionalProperties": False,
+                        },
+                    },
+                },
+                "required": ["bed", "plants"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "validate_garden_layout",
+            "description": (
+                "Check a proposed layout. Returns specific violations for boundaries, spacing, "
+                "capacity, sunlight, and supported incompatible companion constraints. "
+                "Positions are plant centers in feet or inches. "
+                "Traditional or uncertain companion claims are reported and are not violations. "
+                "Missing sunlight hours are reported as missing information and are not treated as full sun. "
+                "Does not move plants or invent a passing layout."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "bed": {
+                        "type": "object",
+                        "properties": {
+                            "length": {"type": "string", "description": "Bed length, such as '8 ft'."},
+                            "width": {"type": "string", "description": "Bed width, such as '4 ft'."},
+                            "sunlight": {
+                                "type": "string",
+                                "description": "full_sun is 8 hours, partial_sun is 6, partial_shade is 4, shade is 0. Or pass an hour count.",
+                            },
+                        },
+                        "required": ["length", "width"],
+                        "additionalProperties": False,
+                    },
+                    "placements": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "plant": {"type": "string"},
+                                "x": {"type": "string", "description": "Center along the length, such as '12 in'."},
+                                "y": {"type": "string", "description": "Center across the width, such as '18 in'."},
+                            },
+                            "required": ["plant", "x", "y"],
+                            "additionalProperties": False,
+                        },
+                    },
+                },
+                "required": ["bed", "placements"],
+                "additionalProperties": False,
+            },
+        },
+    },
 ]
 
 SAMPLE_ASSIGNMENTS = [
@@ -135,4 +293,20 @@ def execute_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(args, dict):
             raise ValueError("tool arguments must be an object")
         return get_hardiness_zone(args.get("location"))
+    if name == "get_plant_info":
+        if not isinstance(args, dict):
+            raise ValueError("tool arguments must be an object")
+        return get_plant_info(args.get("plant"))
+    if name == "get_companion_planting":
+        if not isinstance(args, dict):
+            raise ValueError("tool arguments must be an object")
+        return get_companion_planting(args.get("plant"), args.get("other"))
+    if name == "calculate_garden_layout":
+        if not isinstance(args, dict):
+            raise ValueError("tool arguments must be an object")
+        return calculate_garden_layout(args.get("bed"), args.get("plants"))
+    if name == "validate_garden_layout":
+        if not isinstance(args, dict):
+            raise ValueError("tool arguments must be an object")
+        return validate_garden_layout(args.get("bed"), args.get("placements"))
     raise ValueError(f"Unknown tool: {name}")

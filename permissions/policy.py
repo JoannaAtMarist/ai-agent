@@ -7,6 +7,10 @@ READ_ONLY_REASONS = {
     "get_weather_forecast": "Read-only weather lookup",
     "get_frost_dates": "Read-only historical frost-date lookup",
     "get_hardiness_zone": "Read-only hardiness-zone lookup",
+    "get_plant_info": "Read-only plant-data lookup",
+    "get_companion_planting": "Read-only companion-planting lookup",
+    "calculate_garden_layout": "Read-only garden-layout calculation",
+    "validate_garden_layout": "Read-only garden-layout validation",
 }
 ALLOWED_READ_TOOLS = set(READ_ONLY_REASONS)
 APPROVAL_REQUIRED = {"create_calendar_event", "send_email"}
