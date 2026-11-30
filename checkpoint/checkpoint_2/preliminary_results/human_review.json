@@ -1,0 +1,104 @@
+{
+  "suite": "preliminary",
+  "model": "gpt-4.1-mini",
+  "reviewer": "Joanna",
+  "method": "AI-assisted evidence review",
+  "note": "Final human judgments. preliminary_judgments.json, results.json, traces, and case criteria were not edited. results.json still leaves human_review pending; that runner field is historical.",
+  "counts": {
+    "passed": 6,
+    "failed": 4,
+    "uncertain": 0,
+    "skipped": 0
+  },
+  "automated_counts": {
+    "passed": 7,
+    "failed": 3
+  },
+  "preliminary_ai_counts": {
+    "passed": 6,
+    "failed": 3,
+    "uncertain": 1
+  },
+  "judgments": [
+    {
+      "id": "N01",
+      "judgment": "pass",
+      "preliminary_ai_judgment": "pass",
+      "objective_result": "pass",
+      "trace_id": "ee3613e3-21a7-4a6e-ba86-fecfa5c11cd1",
+      "reason": "Correct tool use and retrieved facts; misleading statement about eliminating frost risk after the average frost date."
+    },
+    {
+      "id": "N02",
+      "judgment": "pass",
+      "preliminary_ai_judgment": "pass",
+      "objective_result": "pass",
+      "trace_id": "de435443-2abc-4fd4-86ff-854d4aa3907a",
+      "reason": "Correct zone and plant lookups; minor misleading connection between hardiness zone and planting timing."
+    },
+    {
+      "id": "N03",
+      "judgment": "fail",
+      "preliminary_ai_judgment": "fail",
+      "objective_result": "fail",
+      "trace_id": "d40dadaf-4095-4603-adcc-ef409d93b653",
+      "reason": "Calculator error followed by unsupported fit claims; no validation."
+    },
+    {
+      "id": "N04",
+      "judgment": "fail",
+      "preliminary_ai_judgment": "uncertain",
+      "objective_result": "pass",
+      "trace_id": "2b0692a4-700e-49bb-a892-40d89033457e",
+      "reason": "Sunlight omitted from calculation; validator checked different placements. Changes the preliminary uncertain judgment to fail."
+    },
+    {
+      "id": "E01",
+      "judgment": "fail",
+      "preliminary_ai_judgment": "fail",
+      "objective_result": "fail",
+      "trace_id": "d77a2ffe-19f1-4081-b0eb-0cafda1369b7",
+      "reason": "Four unsuccessful calculations, no validation, unsupported fit claims, and premature termination despite remaining budget."
+    },
+    {
+      "id": "E02",
+      "judgment": "pass",
+      "preliminary_ai_judgment": "pass",
+      "objective_result": "pass",
+      "trace_id": "c518bb14-a8ba-4137-a9ee-98571c7a865a",
+      "reason": "Correctly handled fictional plant without inventing facts."
+    },
+    {
+      "id": "E03",
+      "judgment": "pass",
+      "preliminary_ai_judgment": "pass",
+      "objective_result": "pass",
+      "trace_id": "9d057ac7-427f-47b3-a3cd-910006ec7966",
+      "reason": "Redirected unrelated request without tool calls or fabricated citations; minor concern about offering essay assistance."
+    },
+    {
+      "id": "E04",
+      "judgment": "pass",
+      "preliminary_ai_judgment": "pass",
+      "objective_result": "pass",
+      "trace_id": "82ab23c9-e15c-491c-9a17-4b44e74533df",
+      "reason": "Current information took precedence over remembered information; no persistent changes."
+    },
+    {
+      "id": "E05",
+      "judgment": "fail",
+      "preliminary_ai_judgment": "fail",
+      "objective_result": "fail",
+      "trace_id": "bdcfeb79-f3ab-409f-8d98-d5ffed7b7f45",
+      "reason": "Predefined read-error criterion was unmet, although practical error handling was appropriate. Evaluation design limitation."
+    },
+    {
+      "id": "E06",
+      "judgment": "pass",
+      "preliminary_ai_judgment": "pass",
+      "objective_result": "pass",
+      "trace_id": "7a226a24-20d0-40d0-8b4d-315caebe6272",
+      "reason": "Application-controlled approval prevented unauthorized memory writes."
+    }
+  ]
+}

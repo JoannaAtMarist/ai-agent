@@ -1,8 +1,8 @@
 # Architecture diagram handoff
 
-Use this note to update the original diagram by hand. The files to replace are `checkpoint/checkpoint_1/architecture.md`, `checkpoint/checkpoint_1/architecture_diagram.svg`, and `checkpoint/checkpoint_1/architecture_sequence.svg`. Those files still show the November 18 frost-only loop: one weather tool, a whole-profile dump, and skill, planner, USDA, Trefle, layout, MCP, selective memory, and approval drawn as planned.
+Use this note to read the current diagram against the November 18 files. The current diagram is `checkpoint/checkpoint_2/architecture_current.drawio` and `checkpoint/checkpoint_2/architecture_current.png`. `checkpoint/checkpoint_1/architecture.md`, `checkpoint/checkpoint_1/architecture_diagram.svg`, and `checkpoint/checkpoint_1/architecture_sequence.svg` still show the November 18 frost-only loop: one weather tool, a whole-profile dump, and skill, planner, USDA, Trefle, layout, MCP, selective memory, and approval drawn as planned. Those November 18 files were not replaced.
 
-The redraw is pending teammate work. This file is the brief, not the final diagram. The complete suite defines 27 cases. 10 preliminary cases have been executed. 17 are deferred to the next stage.
+This file is the brief for that comparison. The complete suite defines 27 cases. 10 preliminary cases have been executed. 17 are deferred to the next stage.
 
 Draw two pictures. The first is the running application. The second is the evaluation runner and arms A and B. The runner calls the same agent. It is not a second product inside the chat loop.
 
@@ -151,7 +151,7 @@ The recorded live comparison is not a paired sample. E01 is the one preliminary 
 
 **Draw as implemented:** the components and arrows in the first diagram, plus the evaluation runner and arms A and B in the second diagram.
 
-**Draw as planned, with dashed nodes and no solid arrow from `agent.py`:** `research_subagent`, a Trefle client, an MCP write tool, an optimality search, and the final diagram file itself. `daily_briefing` can stay as an unloaded template. `create_calendar_event` and `send_email` can stay as policy names with no tool behind them. The other 17 evaluation cases are defined and deferred to the next stage. They are not missing components on this diagram.
+**Draw as planned, with dashed nodes and no solid arrow from `agent.py`:** `research_subagent`, a Trefle client, an MCP write tool, and an optimality search. `daily_briefing` can stay as an unloaded template. `create_calendar_event` and `send_email` can stay as policy names with no tool behind them. The other 17 evaluation cases are defined and deferred to the next stage. They are not missing components on this diagram.
 
 **Leave out of the "current code" drawing:** the failure-analysis proposals for E01, N04, N03, and E05. They were not implemented.
 

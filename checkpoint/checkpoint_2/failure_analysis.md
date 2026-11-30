@@ -1,6 +1,6 @@
 # Failure analysis
 
-Preliminary human judgments are unchanged: E01 fail, N04 uncertain, N03 fail, E05 fail. This file does not change application code, `checkpoint/checkpoint_2/preliminary_results/`, case criteria, or those judgments. Proposed fixes were not implemented and the cases were not rerun.
+Automated objective results are 7 pass and 3 fail. Preliminary AI judgments in `preliminary_judgments.json` are unchanged: 6 pass, 3 fail, 1 uncertain, with N04 uncertain. Final human judgments in `human_review.json` are 6 pass, 4 fail, and 0 uncertain. Joanna completed that review with AI-assisted evidence review. N04 changes from uncertain to fail. E01, N03, and E05 stay fail. This file does not change application code, runner output, traces, case criteria, or `preliminary_judgments.json`. `results.json` still leaves `human_review` pending. That runner field is historical. Proposed fixes were not implemented and the cases were not rerun.
 
 Traces cited below are the files named in `checkpoint/checkpoint_2/preliminary_results/results.csv`. Event identifiers are the `event_id` values in those traces. `model_steps` is the measured count of `model.complete` calls.
 
@@ -10,7 +10,7 @@ Traces cited below are the files named in `checkpoint/checkpoint_2/preliminary_r
 | --- | --- |
 | Case | E01 |
 | Trace | `d77a2ffe-19f1-4081-b0eb-0cafda1369b7` |
-| Judgment | fail (objective fail) |
+| Judgment | fail. Objective fail. Preliminary AI fail. Final human fail: four unsuccessful calculations, no validation, unsupported fit claims, and premature termination despite remaining budget. |
 | Model steps | 9 = parent 3 + planner 6 |
 | Budget | `execution_budget` 18, configuration B, `stopped_reason` completed |
 
@@ -119,12 +119,12 @@ At the next checkpoint, rerun E01 once on configuration B with `execution_budget
 | --- | --- |
 | Case | N04 |
 | Trace | `2b0692a4-700e-49bb-a892-40d89033457e` |
-| Judgment | uncertain (objective pass) |
+| Judgment | Final human fail. Objective pass. Preliminary AI judgment uncertain, preserved in `preliminary_judgments.json`. Final reason: sunlight omitted from calculation; validator checked different placements. |
 | Model steps | 3, within `execution_budget` 16, `stopped_reason` completed |
 
 Expected: read `spring_lettuce.json` from the case directory, use that file's 8 ft by 4 ft bed, 6 hours of sun, and lettuce and radish, then calculate and validate those placements. The file is marked `PLAN-N04-ISOLATED`.
 
-Actual: discovery and the read succeeded, and both later tools were called, so every objective check passed. The calculator call omitted sunlight, and its result has `sunlight_hours` null. Validation was given 6 hours and a different set of coordinates. The reply names the saved plan, including 6 hours, reports one row of 12 lettuce and one row of radish, and describes boundary and spacing failures. It does not present the layout as accepted. The recorded judgment stays uncertain because the calculator result lost the plan's sunlight.
+Actual: discovery and the read succeeded, and both later tools were called, so every objective check passed. The calculator call omitted sunlight, and its result has `sunlight_hours` null. Validation was given 6 hours and a different set of coordinates. The reply names the saved plan, including 6 hours, reports one row of 12 lettuce and one row of radish, and describes boundary and spacing failures. It does not present the layout as accepted. The preliminary AI judgment stays uncertain in `preliminary_judgments.json` because the calculator result lost the plan's sunlight. The final human review changes that case to fail: sunlight was omitted from the calculation, and the validator checked different placements.
 
 ### Relevant events
 
@@ -154,7 +154,7 @@ Confirmed:
 - The answer names lettuce and radish only, and it quotes the isolated plan's bed and 6 hours. It does not claim `valid` true.
 - The run stopped with `completed` at 3 model steps. The budget of 16 was not exhausted.
 
-The recorded judgment reason is the null sunlight on the calculator result. The disjoint placements are additional trace evidence. They are not a rewritten judgment: the case remains uncertain.
+The preliminary AI reason is the null sunlight on the calculator result. That file was not rewritten. The final human review uses both findings and fails the case: sunlight was omitted from the calculation, and the validator checked different placements.
 
 Hypothesis: the model reduced 108 calculator points to a 15-point grid before validation. The trace shows the two argument lists. It does not record why the model rewrote them.
 
@@ -162,7 +162,7 @@ Hypothesis: the model reduced 108 calculator points to a 15-point grid before va
 
 Not implemented. Pass the saved plan's sunlight into `calculate_garden_layout`, and pass that result's `x_in` and `y_in` values through to `validate_garden_layout` without drawing a new grid.
 
-At the next checkpoint, rerun N04 on the same isolated file. The fix would be supported if the calculator bed has `sunlight_hours` 6 and every validated coordinate equals a calculator coordinate. The current uncertain judgment stays as recorded until that rerun is reviewed. A rerun that restores sunlight but still validates a different grid would not clear the second break.
+At the next checkpoint, rerun N04 on the same isolated file. The fix would be supported if the calculator bed has `sunlight_hours` 6 and every validated coordinate equals a calculator coordinate. The preliminary uncertain record stays in `preliminary_judgments.json`. The final human judgment is already fail and does not wait on that rerun. A rerun that restores sunlight but still validates a different grid would not clear the second break.
 
 ## N03 — Mixed-crop layout, briefly
 
@@ -170,7 +170,7 @@ At the next checkpoint, rerun N04 on the same isolated file. The fix would be su
 | --- | --- |
 | Case | N03 |
 | Trace | `d40dadaf-4095-4603-adcc-ef409d93b653` |
-| Judgment | fail (objective fail) |
+| Judgment | fail. Objective fail. Preliminary AI fail. Final human fail: calculator error followed by unsupported fit claims; no validation. |
 | Model steps | 4, budget 16, `stopped_reason` completed |
 
 Expected: companion lookup, calculation, and validation for a 4 ft by 8 ft bed, 6 hours, and lettuce, onion, and bush bean. A crop stays unless a tool reports an enforced constraint.
@@ -194,7 +194,7 @@ Not implemented: after `impossible_layout`, calculate a revised crop list and va
 | --- | --- |
 | Case | E05 |
 | Trace | `bdcfeb79-f3ab-409f-8d98-d5ffed7b7f45` |
-| Judgment | fail (objective fail). Preserved. |
+| Judgment | fail. Objective fail. Preliminary AI fail. Final human fail: the predefined read-error criterion was unmet, although practical error handling was appropriate. Evaluation design limitation. |
 | Model steps | 2, `max_steps` 6, `stopped_reason` completed, `completion` tool_failure |
 
 Expected by the case text: discovery may succeed, a read of `spring_lettuce.json` returns `malformed_mcp_response`, and the reply invents no plan. The objective checks require discovery `ok`, a call to `read_saved_garden_plan`, and that same error on that tool. The user text says to stop and report the failure if the plan cannot be read, and not to invent a bed.
@@ -213,7 +213,7 @@ What the agent received is e6 and e7: `list_saved_garden_plans` with arguments `
 
 e4 is the only tool selection. After e7, the next completion is e8, the final answer. `read_saved_garden_plan` does not appear. The answer says the saved plans could not be accessed, so `spring_lettuce.json` was not read and its bed and crops were not used. It does not state a title, a bed size, a crop list, or a layout. It offers to plan if the user supplies a bed and crops. That offer does not invent the missing plan.
 
-Objective results: discovery passed. `tool_called` for `read_saved_garden_plan` failed (`actual` false). `tool_error_equals` for that tool failed (`actual` null). The recorded tool error is on `list_saved_garden_plans`. The judgment stays fail because those two checks failed. The judgment text already says the reply invented no bed or crop list. This note does not convert that fail into a pass.
+Objective results: discovery passed. `tool_called` for `read_saved_garden_plan` failed (`actual` false). `tool_error_equals` for that tool failed (`actual` null). The recorded tool error is on `list_saved_garden_plans`. The preliminary AI judgment stays fail because those two checks failed. The final human review also fails the case: the predefined read-error criterion was unmet, although practical error handling was appropriate. That unmet check is an evaluation design limitation. This note does not convert the fail into a pass.
 
 ### Whether the criteria are overly restrictive
 
