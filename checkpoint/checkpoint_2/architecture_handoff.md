@@ -2,7 +2,7 @@
 
 Use this note to update the original diagram by hand. The files to replace are `checkpoint/checkpoint_1/architecture.md`, `checkpoint/checkpoint_1/architecture_diagram.svg`, and `checkpoint/checkpoint_1/architecture_sequence.svg`. Those files still show the November 18 frost-only loop: one weather tool, a whole-profile dump, and skill, planner, USDA, Trefle, layout, MCP, selective memory, and approval drawn as planned.
 
-The redraw is pending teammate work. This file is the brief, not the final diagram. The other 17 evaluation cases are also pending. This repository has 10 preliminary live cases and a 7-case mock example file. It does not contain the 27-case suite.
+The redraw is pending teammate work. This file is the brief, not the final diagram. The complete suite defines 27 cases. 10 preliminary cases have been executed. 17 are deferred to the next stage.
 
 Draw two pictures. The first is the running application. The second is the evaluation runner and arms A and B. The runner calls the same agent. It is not a second product inside the chat loop.
 
@@ -15,7 +15,7 @@ Draw two pictures. The first is the running application. The second is the evalu
 | Plant Planning Subagent — PLANNED | `get_plant_info` and `get_companion_planting` | Implemented tools. The parent or the planner calls them. |
 | Layout tool and calculator — PLANNED | `calculate_garden_layout` in `tools/garden_layout.py` | Implemented |
 | Layout validation — PLANNED | `validate_garden_layout` | Implemented |
-| USDA hardiness tool — PLANNED | `get_hardiness_zone` in `tools/hardiness.py` | Implemented. Source is phzmapi.org, a ZIP listing derived from the 2023 USDA map. |
+| USDA hardiness tool — PLANNED | `get_hardiness_zone` in `tools/hardiness.py` | Implemented. A city lookup uses BlissGarden for ZIP resolution only. Zone data comes from phzmapi.org, a ZIP listing derived from the 2023 USDA map. |
 | Trefle plant API — PLANNED | `data/plant_catalog.py` via `tools/garden_plants.py` | Local catalog is implemented. Trefle is still planned and has no client. |
 | File System MCP — PLANNED | `mcp_integration/client.py` and `mcp_integration/server.py` | Implemented for list and read. A write tool is still planned. |
 | MCP client — PLACEHOLDER | `GardenPlansSession` | Implemented stdio client. Remove the placeholder node. |
@@ -41,7 +41,7 @@ Keep `get_weather_forecast`, Open-Meteo, the demo model, the sample assignment t
 | `tools/registry.py` | Schemas and `execute_tool` for local tools. MCP tools and memory writes are handled in the agent loop. `plan_garden` returns `delegation_required` if called through `execute_tool`. |
 | `tools/weather.py` | Open-Meteo geocode and daily forecast in Fahrenheit. |
 | `tools/frost.py` | Historical last-spring and first-fall 32°F dates. |
-| `tools/hardiness.py` | Zone for a ZIP from phzmapi.org. A city is resolved to a ZIP. The place index's own zone is ignored. |
+| `tools/hardiness.py` | Zone data comes from phzmapi.org. A city lookup uses BlissGarden for ZIP resolution only. BlissGarden's own zone is ignored. |
 | `tools/garden_plants.py` | `get_plant_info`, `get_companion_planting`, from `data/plant_catalog.py`. |
 | `tools/garden_layout.py` | `calculate_garden_layout`, `validate_garden_layout`. |
 | `skills/loader.py` | Reads `skills/<id>/SKILL.md`. Unknown names return `unknown_skill`. |
@@ -68,7 +68,7 @@ Arrows point in the direction of the call. The return path carries the data name
 | `DemoModel` | `run_agent` |  | Scripted sample-data call or sample text. |
 | `run_agent` | `check_tool` | Tool name. | Status and reason. |
 | `run_agent` | `execute_tool` | Name and arguments, only when status is `allowed` and arguments parse. | Tool JSON, or an error object. |
-| Weather, frost, and zone tools | Open-Meteo, BlissGarden, phzmapi.org | Location. No API key. | Observation with source URLs and retrieval time, or an error. No invented forecast, date, or zone. |
+| Weather, frost, and zone tools | Open-Meteo for the forecast. BlissGarden for frost dates, and for ZIP resolution only on a hardiness city lookup. phzmapi.org for zone data. | Location. No API key. | Observation with source URLs and retrieval time, or an error. No invented forecast, date, or zone. |
 | Plant and layout tools | `data/plant_catalog.py` | Plant names, bed, placements. | Catalog rows, calculator layout, or validation findings. |
 | `run_agent` | `load_skill` | Skill id from the model. | Name, source, instructions. A `skill_loaded` event follows a successful load. |
 | `run_agent` | `run_garden_planner` | Task, constraints, context, shared model, remaining budget. | Outcome, nested tool records, planner events. |
@@ -109,7 +109,7 @@ On handoff the planner loads `garden_planning` itself and records `subagent_hand
 
 ### Skill loading
 
-`load_skill` reads `skills/<id>/SKILL.md` when the parent model calls it. The gardening procedure is `garden_planning`. The planner also loads that same file at the start of every delegation and puts the text in its system message. Configurations A and B append that same text in `planning_system_prompt`. The everyday app prompt does not embed the skill until `load_skill` runs or a configured evaluation prompt is selected.
+The parent can call `load_skill` independently. That call reads `skills/<id>/SKILL.md`. The gardening procedure is `garden_planning`. The planner loads that same skill automatically at the start of every delegation and puts the text in its system message. Configurations A and B append that same text in `planning_system_prompt`. The everyday app prompt does not embed the skill until `load_skill` runs or a configured evaluation prompt is selected.
 
 ### MCP
 
@@ -119,7 +119,7 @@ The client speaks stdio through the MCP SDK to `python -m mcp_integration.server
 
 At the start of a turn, `build_turn_context` keeps stored fields whose values match the question and records the omitted names in `memory_retrieval`. `recall_garden_memory` does the same for an explicit query. Conflicts between remembered notes and facts stated in the current message are labeled. The current message wins for that reply and does not write the file.
 
-A note change is a proposal with a `proposal_id`. Approve writes one matching unused grant in the approval ledger, applies that change, and consumes the grant. Deny writes nothing. A second use of the same grant fails. The model cannot approve itself.
+A note change is a proposal with a `proposal_id`. Approve writes one matching unused grant in the approval ledger, applies that change, and consumes the grant. Deny writes nothing. A second use of the same grant fails. The LLM cannot approve its own memory changes.
 
 ### Tracing
 
@@ -136,14 +136,14 @@ The integrated example of this path is trace `c750fa1b-e9ee-416a-a6ef-b2e28b0926
 | Case file | Input, `llm` `mock` or `real`, memory dict, MCP mode, objective checks, subjective criteria. |
 | `eval/examples/cases.json` | Seven mock cases for the harness. |
 | `checkpoint/checkpoint_2/preliminary_cases.json` | Ten real cases already run. |
-| Remaining 17 cases | Pending teammate work. Absent from the repository. |
+| Remaining 17 cases | Defined in the 27-case suite. Deferred to the next stage. Not executed. |
 | `--configuration A` | Baseline. `plan_garden` is omitted and a call is denied. The parent follows the garden-planning procedure with the layout tools. |
 | `--configuration B` | Experimental. The parent may call `plan_garden`. The planner follows the procedure with the four layout tools. |
 | `execution_budget` | Shared ceiling of parent and planner `model.complete` calls when a configuration is set. |
 | `investigation` | Task completion, feasibility, violations, unresolved constraints, tool calls, model steps, errors, revision, delegation, duration. |
 | `--allow-live` | Required before a case with `llm: real` calls the configured model. |
 
-Arm A and arm B share the model, the case input, the case memory, the catalog, the calculator, the validator, and the skill text. They differ by whether `plan_garden` is offered and by one paragraph of `planning_system_prompt`. An ordinary app run sets no configuration, so delegation stays available and the parent cap and the planner cap are separate.
+Arm A and arm B share the model, the case input, the case memory, the catalog, the calculator, the validator, and the skill text. They differ by whether `plan_garden` is offered and by one paragraph of `planning_system_prompt`. Configurations A and B share a total model-step budget. An ordinary app run sets no configuration, so delegation stays available and the parent cap and the planner cap are separate.
 
 The recorded live comparison is not a paired sample. E01 is the one preliminary case that set configuration B. Configurations A and B have automated harness tests. They do not yet have a live head-to-head result.
 
@@ -151,7 +151,7 @@ The recorded live comparison is not a paired sample. E01 is the one preliminary 
 
 **Draw as implemented:** the components and arrows in the first diagram, plus the evaluation runner and arms A and B in the second diagram.
 
-**Draw as planned, with dashed nodes and no solid arrow from `agent.py`:** `research_subagent`, a Trefle client, an MCP write tool, an optimality search, the other 17 evaluation cases, and the final diagram file itself. `daily_briefing` can stay as an unloaded template. `create_calendar_event` and `send_email` can stay as policy names with no tool behind them.
+**Draw as planned, with dashed nodes and no solid arrow from `agent.py`:** `research_subagent`, a Trefle client, an MCP write tool, an optimality search, and the final diagram file itself. `daily_briefing` can stay as an unloaded template. `create_calendar_event` and `send_email` can stay as policy names with no tool behind them. The other 17 evaluation cases are defined and deferred to the next stage. They are not missing components on this diagram.
 
 **Leave out of the "current code" drawing:** the failure-analysis proposals for E01, N04, N03, and E05. They were not implemented.
 
