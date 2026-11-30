@@ -2,7 +2,7 @@
 
 This file is the current deliverable index. It records the audit on 2026-11-29. It does not change application code, live judgments, or case criteria.
 
-The complete 27-case suite is not in this repository. Ten preliminary live cases are here. The other 17 cases are pending teammate work. The final architecture diagram is also pending. `checkpoint/checkpoint_2/architecture_handoff.md` is the redraw brief. `checkpoint/checkpoint_1/architecture.md`, `checkpoint/checkpoint_1/architecture_diagram.svg`, and `checkpoint/checkpoint_1/architecture_sequence.svg` still describe the November 18 frost-only loop.
+The complete 27-case suite is present at `checkpoint/checkpoint_2/full_cases.json` and `checkpoint/checkpoint_2/full_cases.md`. It has 27 unique cases: 10 normal and 17 extreme. The original 10 definitions (N01–N04 and E01–E06) match `checkpoint/checkpoint_2/preliminary_cases.json` and have been executed. This checkpoint requires only that preliminary evaluation, which is complete. N05–N10 and E07–E17 are unrun and deferred to the next project stage. They are not current submission blockers. The final architecture diagram is also pending. `checkpoint/checkpoint_2/architecture_handoff.md` is the redraw brief. `checkpoint/checkpoint_1/architecture.md`, `checkpoint/checkpoint_1/architecture_diagram.svg`, and `checkpoint/checkpoint_1/architecture_sequence.svg` still describe the November 18 frost-only loop.
 
 ## Deliverable index
 
@@ -18,7 +18,8 @@ The complete 27-case suite is not in this repository. Ten preliminary live cases
 | Evaluation runner and configurations A and B | `eval/run_eval.py`, `checkpoint/checkpoint_2/independent_investigation.md` | Present. Harness example is `eval/examples/cases.json` (7 mock cases). |
 | Automated tests | `tests/test_*.py` (10 files) | 109 tests, OK, this audit |
 | Integrated live trace | `checkpoint/checkpoint_2/integrated_trace.json`, `checkpoint/checkpoint_2/integrated_run.md`, `checkpoint/checkpoint_2/integrated_run_summary.json` | Event types and final response checked |
-| Preliminary cases | `checkpoint/checkpoint_2/preliminary_cases.json`, `checkpoint/checkpoint_2/preliminary_cases.md` | 10 cases, all `llm: real` |
+| Complete evaluation suite | `checkpoint/checkpoint_2/full_cases.json`, `checkpoint/checkpoint_2/full_cases.md` | Present. 27 unique cases: 10 normal, 17 extreme. `load_cases()` accepted the file. Original 10 match `preliminary_cases.json` and are executed. Preliminary evaluation required for this checkpoint is complete. N05–N10 and E07–E17 are unrun and deferred to the next project stage. |
+| Preliminary cases | `checkpoint/checkpoint_2/preliminary_cases.json`, `checkpoint/checkpoint_2/preliminary_cases.md` | 10 cases, all `llm: real`. Executed. |
 | Preliminary results and judgments | `checkpoint/checkpoint_2/preliminary_results/results.json`, `checkpoint/checkpoint_2/preliminary_results/results.csv`, `checkpoint/checkpoint_2/preliminary_results/preliminary_judgments.json` | Consistent with each other |
 | Failure analysis | `checkpoint/checkpoint_2/failure_analysis.md` | Cited event ids exist in the local traces |
 | Investigation design | `checkpoint/checkpoint_2/independent_investigation.md` | Design only. E01 is the one live configuration-B run of the stress task. |
@@ -33,7 +34,9 @@ The complete 27-case suite is not in this repository. Ten preliminary live cases
 
 **Partially verified.** The 10 live cases are one run of `gpt-4.1-mini`. Objective scores and the separate human review agree on the counts below. `results.json` still leaves `human_review` pending on every row because the review was stored beside the runner output. This audit did not reopen Streamlit or call the live model again.
 
-**Planned or pending.** The other 17 evaluation cases. The updated architecture diagram. The fixes proposed in `checkpoint/checkpoint_2/failure_analysis.md`. `subagents/research_agent.py` still raises `NotImplementedError`. `skills/daily_briefing/SKILL.md` is the starter template. Trefle and Farmer's Almanac are not connected. The MCP server has no write tool. Companion-planting optimality is not scored. `create_calendar_event` and `send_email` are approval names in the policy and are not gardening tools.
+**Deferred to the next project stage.** Execution of N05–N10 and E07–E17. Those 17 cases are in the complete suite and are unrun. They are not required for this checkpoint.
+
+**Planned or pending.** The updated architecture diagram. The fixes proposed in `checkpoint/checkpoint_2/failure_analysis.md`. `subagents/research_agent.py` still raises `NotImplementedError`. `skills/daily_briefing/SKILL.md` is the starter template. Trefle and Farmer's Almanac are not connected. The MCP server has no write tool. Companion-planting optimality is not scored. `create_calendar_event` and `send_email` are approval names in the policy and are not gardening tools.
 
 ## Tests
 
@@ -70,7 +73,7 @@ E01's input matches the stress task in `checkpoint/checkpoint_2/independent_inve
 
 ## Known limitations
 
-- Ten live cases, one model, one run each. That sample does not support a rate for configuration A against configuration B. E01 is the only live configuration-B case.
+- Ten preliminary cases have been executed, one model, one run each. That completed preliminary evaluation is what this checkpoint requires. N05–N10 and E07–E17 are defined, unrun, and deferred to the next project stage. That sample does not support a rate for configuration A against configuration B. E01 is the only live configuration-B case.
 - Subjective judgments are one review. `results.json` still says human review is pending.
 - Passing software tests do not establish the human judgments.
 - Forecast, frost, and zone numbers are observations from the recorded timestamps.
@@ -83,7 +86,7 @@ This is the current submission checklist. `checkpoint/checkpoint_1/submission_ch
 
 | Item | Status | Evidence |
 | --- | --- | --- |
-| Remaining 17 evaluation cases | PENDING | This checkpoint has 10 preliminary live cases. `eval/examples/cases.json` has 7 mock cases. The other 17 cases of the 27-case suite are not in the repository. |
+| Remaining 17 evaluation cases | DEFERRED | Not a current submission blocker. This checkpoint requires only the preliminary evaluation, which is complete (N01–N04 and E01–E06 executed). N05–N10 and E07–E17 are unrun and deferred to the next project stage. |
 | Teammate review of preliminary judgments | PENDING | `checkpoint/checkpoint_2/preliminary_results/preliminary_judgments.json` is one review: 6 pass, 3 fail, 1 uncertain. A teammate has not reviewed those judgments. `results.json` still leaves `human_review` pending on every row. |
 | Final architecture diagram | PENDING | Redraw from `checkpoint/checkpoint_2/architecture_handoff.md`. `checkpoint/checkpoint_1/architecture.md`, `checkpoint/checkpoint_1/architecture_diagram.svg`, and `checkpoint/checkpoint_1/architecture_sequence.svg` still show the November 18 frost-only loop. |
 

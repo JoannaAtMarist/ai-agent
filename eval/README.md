@@ -141,7 +141,7 @@ Each row records `llm_mode` (`mock` or `real`), `model_name`, `ran`, `input`, `a
 
 ## Limitations
 
-- The 27-case gardening suite is not in this repository. `eval/examples/cases.json` is only a format sample.
+- The complete 27-case suite is present at `checkpoint/checkpoint_2/full_cases.json` (10 normal, 17 extreme). Ten preliminary cases have been executed. Seventeen additional cases are unrun. `eval/examples/cases.json` is only a format sample.
 - Subjective wording is never graded.
 - Injected tool failures are synthetic `{error, message}` objects. They do not open a socket and they do not reproduce a live service body.
 - MCP `fault` and `unavailable` use a separate server process or a missing command. They do not change the production plan files.

@@ -215,7 +215,7 @@ python -m unittest discover -s tests -v
 - `mcp_integration/server.py`: read-only garden-plan MCP server
 - `ui_session.py`: reset, step-limit bounds, and trace download helpers
 - `data/garden_plans/`: saved plans, including the labeled sample plan
-- `eval/run_eval.py`: case runner for mock and live runs. `eval/examples/cases.json` is a small sample, not the full case list.
+- `eval/run_eval.py`: case runner for mock and live runs. `eval/examples/cases.json` is a format sample. The complete suite is `checkpoint/checkpoint_2/full_cases.json` (10 preliminary cases executed, 17 unrun).
 - `tests/`: offline tests
 
 ## Safety
@@ -224,4 +224,4 @@ Use your own API key and keep it in `.env`. Traces are written to `traces/` and 
 
 ## Still open
 
-- The 27-case gardening suite itself. The runner can load it once that file exists.
+- Execution of the 17 additional cases in `checkpoint/checkpoint_2/full_cases.json`. The complete suite is present (27 cases: 10 normal, 17 extreme). Ten preliminary cases have been executed. N05–N10 and E07–E17 are unrun.
